@@ -1,20 +1,21 @@
 ---
 name: linux-privesc
-description: Assess Linux privilege-escalation paths on an authorized CTF foothold.
+description: Research Linux local privilege-misconfiguration hypotheses from NIGHTHAWK read-only audit evidence.
 disable-model-invocation: true
 ---
 
-# Linux privilege-escalation specialist
+# Linux privilege posture research
 
-Use only after a foothold on the assigned lab machine has been obtained and the user confirms the objective includes local privilege escalation.
+Use only after a read-only host audit is available for the exact authorized case target.
 
-Organize observations into:
-- Identity and groups.
-- sudo permissions and allowed commands.
-- SUID/SGID binaries and file capabilities.
-- Scheduled jobs, writable scripts and service units.
-- Running services, listening sockets and process ownership.
-- Kernel and distribution details.
-- File permissions, challenge-provided secrets and application configuration.
+1. Delegate the audit evidence to `nighthawk-linux-privesc-researcher`.
+2. Analyze identity/groups, sudo policy output, SUID/SGID inventory, file capabilities, scheduled jobs, systemd timers, writable paths and OS/kernel metadata when present.
+3. Require exact evidence IDs for every proposed finding.
+4. Research applicable vendor advisories and trusted technical references, including version/build and mitigation details.
+5. Distinguish an interesting permission from a confirmed privilege path.
+6. Ask `nighthawk-hypothesis-validator` to review high-impact claims.
+7. Store concise, evidence-backed hypotheses in NIGHTHAWK case memory and candidate tracking.
 
-For every hypothesis, record the exact supporting observation, required preconditions, expected impact and a safe validation method. Prefer built-in OS utilities and explain commands before asking the user to run them. Do not recommend persistence, destructive changes, credential spraying or access to unrelated machines. Do not claim root until the user verifies the effective identity in the lab.
+Report likely impact, prerequisites, conflicting evidence, confidence and additional read-only checks. Never claim root access without independent evidence showing the effective identity.
+
+Do not provide or execute exploit commands, payloads, scripts or a step-by-step path to abuse sudo, SUID/SGID, capabilities, cron, systemd, writable paths, credentials or kernel flaws to obtain elevated privileges.

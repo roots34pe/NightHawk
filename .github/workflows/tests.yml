@@ -26,6 +26,17 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install package and test dependencies
         run: python -m pip install -e ".[dev]"
+      - name: Build and smoke-test Debian package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          bash packaging/debian/build-deb.sh dist
+          package="$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
+          extract="$(mktemp -d)"
+          trap 'rm -rf "$extract"' EXIT
+          dpkg-deb -x "$package" "$extract"
+          PYTHONPATH="$extract/usr/lib/python3/dist-packages" python -m nighthawk.cli --version
+
       - name: Compile Python modules
         run: python -m compileall -q nighthawk tests
       - name: Run unit tests

@@ -1,48 +1,42 @@
 ---
 name: autopilot
-description: Run NIGHTHAWK's bounded autonomous reconnaissance workflow on an explicitly assigned HTB/CTF target.
+description: Run NIGHTHAWK's bounded autonomous CTF reconnaissance workflow and hand findings to the agentic research coordinator.
 disable-model-invocation: true
 ---
 
-# NIGHTHAWK CTF autopilot
-
-This skill automates the scoped reconnaissance stage, not unrestricted exploitation.
+# NIGHTHAWK CTF reconnaissance
 
 ## Preconditions
-
 - Confirm the user states this exact target is their currently assigned HTB/CTF/lab target.
-- Confirm the exact target is in the local config/scope.yaml file.
-- Confirm Kali SSH alias or local Docker runner is configured.
+- Confirm the exact target is in the local scope file and matches the active case.
+- Confirm the Kali SSH alias or supported local Docker runner is configured.
 - Do not infer authorization from an IP being present in the scope file alone.
 
 ## Run
-
-Use the existing case and task plan. Explain that this run performs an Nmap top-1000 TCP connect scan and conditionally executes read-only SMB, LDAP and web discovery profiles.
-
-Example:
+Use the existing case and task plan. The current command executes only bounded single-target reconnaissance:
 
 ~~~bash
 nighthawk autopilot --case runs/<case-id> --scope config/scope.yaml \
   --runner ssh --ssh-host kali-lab --confirm-authorized-ctf
 ~~~
 
-For Docker on a supported Linux host, use --runner docker instead.
+Use `--runner docker` only on a supported Linux Docker host with the local image built.
 
-## Behavior
-
-- One exact case target only. No discovered-host expansion or pivoting.
-- Nmap initial service discovery.
-- SMB anonymous share listing only if 139/445 is open.
-- LDAP RootDSE query only if 389/636/3268/3269 is open.
+## Current behavior
+- Nmap TCP connect discovery against the exact case target.
+- Anonymous SMB share listing only when SMB ports are open.
+- LDAP RootDSE query only when LDAP ports are open.
 - HTTP headers and low-aggression WhatWeb checks on at most three common web ports.
-- One primary runner, sequential execution, bounded timeout and captured output.
-- Store evidence hashes and concise observations; update the task graph.
-- Return the next ready task (usually hypotheses) for Claude to reason about.
+- Bounded sequential execution, evidence hashes and task updates.
+
+## After reconnaissance
+1. Inspect the recorded evidence and task state.
+2. Invoke `/agentic-research` to delegate service and vulnerability research to the specialist subagents.
+3. Reconcile findings, register evidence-backed candidates and select the next supported read-only research task.
+4. Report remaining unknowns and any need for authenticated host audit.
 
 ## Stop conditions
+Stop on an out-of-scope target, runner error, parsing failure, task-state mismatch or ambiguous case state. Do not silently retry failed actions or reuse stale output.
 
-Stop on an out-of-scope target, runner error, parsing failure, task-state mismatch or ambiguous case state. Do not automatically retry failed actions or silently reuse stale output.
-
-## Exploitation boundary
-
-Do not autonomously execute exploit payloads, arbitrary shell commands, password attacks, persistence, destructive operations or privilege escalation. Analyze evidence and propose a narrow validation plan. Any exploit or state-changing step requires separate, explicit user approval and a suitable authorized lab playbook.
+## Boundary
+Autopilot remains reconnaissance-only. Agentic research adds research delegation and evidence correlation; it does not add arbitrary shell access, exploit execution, credential attacks, persistence, lateral movement or automated privilege escalation.
