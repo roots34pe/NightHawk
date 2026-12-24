@@ -1,31 +1,26 @@
-# NIGHTHAWK upstream capability integration matrix
+# NIGHTHAWK upstream capability integration matrix — 1.0
 
-NIGHTHAWK uses an adapter-and-pattern approach rather than merging entire repositories or runtimes.
+NIGHTHAWK combines selected capabilities and design patterns. It does not merge the upstream repositories wholesale.
 
-| Upstream | Capability to adopt | NIGHTHAWK implementation boundary | Decision |
+| Upstream | Capability | NIGHTHAWK implementation | Status |
 |---|---|---|---|
-| Community Tools | HTB workflow and coordinator/validator separation | One Claude orchestrator plus local task graph; independent validation only when useful | Adopt design patterns |
-| Kali Pentest | Tool inventory, playbook taxonomy, Kali connection patterns | One future Kali adapter; do not duplicate SSH and Docker runtimes | Evaluate selected patterns |
-| Pentest-Agent | Planning, deduplication, structured results and validation | Python task engine, fingerprints and compact memory | Adopt compatible patterns |
-| CTF-Agent | Session handoff and long-run continuity | Local case state and compact summaries; no separate LLM gateway | Adopt continuity patterns |
-| Kali Skill | Kali host operational checks | Future optional SSH adapter configuration | Avoid duplicate runtime |
-| Claude-BugHunter | Web-security knowledge organization | Optional web specialist skills loaded on demand | Selective knowledge review |
+| transilienceai/communitytools | HTB workflow and coordinator/validator separation | One Claude orchestrator and local task graph | Design adopted |
+| x-glacier/kali-pentest | Tool inventory, playbooks, Kali connection patterns | Restricted SSH and Docker runners with five built-in profiles | Selected integration patterns |
+| isaacs-12/pentest-agent | Planning, deduplication, structured results and validation | Python task graph, fingerprints, parsers and validator skill | Design adopted |
+| marvang/ctf-agent | Long-session context handoff and session accounting | Local case memory, compact summary and benchmark recorder | Design adopted; no code copied |
+| DC205/kali-skill | Dedicated Kali SSH operation | SSH config alias runner and Kali workflow skill | Selected integration pattern |
+| elementalsouls/Claude-BugHunter | Web-security knowledge organization | On-demand web specialist skill | Workflow-inspired; no content copied |
 
-## What "unified" means
+## Unified interfaces
 
-- One case format and one target/scope model.
+- One case format and target/scope model.
 - One task graph and status vocabulary.
 - One evidence registry with content hashes.
 - One action fingerprint format.
 - One compact summary for session handoff.
-- One execution adapter interface when Kali control is added.
-- Specialist skills contribute domain-specific reasoning without creating separate always-on agents.
+- One controlled execution boundary.
+- Specialist skills provide domain-specific reasoning without creating separate always-on agents.
 
-## What it does not mean
+NIGHTHAWK's Python modules and skills are original implementations; upstream source files, payload libraries, wordlists and bundled content are not redistributed. This keeps the runtime smaller and avoids six competing execution paths.
 
-- It does not mean six AI agents running at once.
-- It does not mean copying every source file, script, payload or wordlist.
-- It does not mean a benchmark result from one project predicts HTB solve performance.
-- It does not enable autonomous command execution in version 0.2.
-
-All upstream code and skill content remains excluded from the repository until file-level licensing, attribution, dependency and security review is complete.
+A root license does not automatically cover every nested skill, payload, generated dataset or dependency. Any future vendoring requires commit-pinned, file-level review.

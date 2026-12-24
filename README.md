@@ -1,32 +1,44 @@
 # NIGHTHAWK
 
-**Claude Code-first, scope-controlled CTF and authorized security-testing workspace.**
+**Claude Code-first, scope-controlled CTF and authorized security-testing framework.**
 
-NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It is not a wholesale code merge: upstream projects remain separately licensed, and third-party code/content is not bundled until audited.
+NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic Python intelligence layer, and one controlled Kali runner.
 
-## Version 0.2.0 — unified intelligence foundation
+## Version 1.0.0 — unified framework
 
-### Implemented
-- One Claude Code orchestrator skill; specialist skills are loaded only when needed.
-- Scope-gated local case initialization.
-- Idempotent HTB task graph with dependency tracking.
-- Structured memory for facts, hypotheses, findings and assumptions.
-- Action fingerprint registry to identify duplicate planned operations.
+### Included
+
+- One orchestrator with on-demand web, Linux, Windows/AD, reversing, forensics, cryptography, exploit-analysis, validation and reporting skills.
+- Local target scope gate and case workspace.
+- Idempotent HTB task graph with dependencies and status transitions.
+- Structured facts, hypotheses, findings and assumptions.
+- SHA-256 action fingerprints to flag duplicate planned operations.
 - Evidence registry with SHA-256 and file-size metadata.
-- Compact context summary for session handoff.
-- Python CLI and unit tests.
+- Compact session summary and deterministic Markdown report.
+- Controlled SSH and local Docker runners.
+- Built-in Nmap TCP connect, HTTP headers, WhatWeb, anonymous SMB and LDAP RootDSE profiles.
+- Nmap XML and HTTP header parsers; sensitive HTTP headers are redacted in stored output.
+- Measured benchmark recorder with per-configuration solve-rate, duration, CPU, token and RSS summaries.
+- Python 3.11/3.12 GitHub Actions test workflow.
 
-### Not implemented yet
-- Kali SSH/Docker command execution.
-- Automatic scanning, exploitation, credential handling or agent spawning.
-- Automatic parser ingestion from Nmap/Burp/Metasploit.
-- HTB API or VPN integration.
+### Deliberate limitations
+
+- No arbitrary shell command execution through NIGHTHAWK.
+- No unattended or autonomous exploitation, credential attacks, persistence or destructive operations.
+- No automatic Metasploit execution or exploit payload launching.
+- Specialist skills provide task-specific reasoning; they are not independent always-on model agents.
+- Token metrics must be entered from actual provider usage; NIGHTHAWK does not estimate or fabricate them.
+- The SSH adapter uses a remote login shell to invoke only fixed built-in profiles. Use a dedicated restricted Kali account.
+- Docker host networking is Linux-oriented. For Windows hosts, SSH to a Kali VM is the recommended runner.
+
+Version 1.0.0 is a feature-complete first unified release for the documented scope, not a claim of production certification or a measured HTB solve-rate improvement. Run the test suite and benchmark it on your own authorized lab set before relying on it.
 
 ## Requirements
 
 - Python 3.11+
 - Claude Code
-- Kali Linux VM or dedicated host for security tooling
+- OpenSSH client for the SSH runner
+- Kali Linux VM or dedicated host; alternatively Docker Engine on Linux for the container runner
 
 ## Install
 
@@ -36,76 +48,130 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 # Linux/macOS:
 source .venv/bin/activate
+
 python -m pip install -e ".[dev]"
+nighthawk --version
+nighthawk doctor
 ~~~
 
-## Configure scope
+## Configure target scope
 
-Copy config/scope.example.yaml to config/scope.yaml. Add only exact IPs, CIDRs or hostnames assigned to your current authorized lab target. The local scope file is git-ignored.
+Copy config/scope.example.yaml to config/scope.yaml. Replace the documentation-only placeholder with the exact IP, CIDR or hostname assigned to your current authorized lab target. The local scope file is git-ignored.
 
 ~~~bash
-nighthawk doctor
 nighthawk scope-check --target 10.10.11.23 --scope config/scope.yaml
 ~~~
 
-A local allow-list match is not proof of authorization.
+A local allow-list match is not proof of authorization. Confirm the current machine assignment and platform rules separately.
+
+## Configure Kali over SSH
+
+Add an alias to your local SSH config. Use a dedicated Kali account, key-based authentication and strict host-key verification.
+
+~~~sshconfig
+Host kali-lab
+    HostName 192.0.2.20
+    User kali
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+~~~
+
+Verify that the SSH alias connects manually and that the required tools are installed on Kali. Do not store private keys or passwords in NIGHTHAWK.
+
+## Optional Docker runner
+
+Build the local image on a Linux Docker host:
+
+~~~bash
+docker build -t nighthawk-kali:local -f docker/Dockerfile docker
+~~~
+
+The container is non-root, read-only except for a small tmpfs, has Linux capabilities dropped, and uses CPU, memory and PID limits. Nmap uses TCP connect scanning. Docker Desktop host networking can differ; use SSH to a Kali VM on Windows/macOS.
 
 ## Start an HTB case
 
 ~~~bash
 nighthawk case-init --id forest --target 10.10.11.23 --scope config/scope.yaml
 nighthawk plan --case runs/forest --profile htb-basic
-nighthawk summary --case runs/forest
 nighthawk task-list --case runs/forest
+nighthawk summary --case runs/forest
 ~~~
 
-Advance a task after completing its prerequisites:
+Complete the scope task, then move the discovery task to in_progress:
 
 ~~~bash
-nighthawk task-update --case runs/forest --task-id T001 --status completed --summary "Current machine assignment and scope confirmed."
+nighthawk task-update --case runs/forest --task-id T001 --status completed --summary "Target assignment and scope confirmed."
+nighthawk task-update --case runs/forest --task-id T002 --status in_progress
 ~~~
 
-Add compact memory:
+Run a built-in profile. This requires the exact task ID and explicit approval for the invocation:
 
 ~~~bash
-nighthawk memory-add --case runs/forest --kind fact --confidence high --source "nmap XML E001" --text "TCP 80 is open and serves an HTTP application."
+nighthawk run --case runs/forest --task-id T002 --profile nmap-top1000 --runner ssh --ssh-host kali-lab --approve
 ~~~
 
-Register an action fingerprint (this does not execute anything):
+The available built-in profiles are:
+
+| Profile | Purpose |
+|---|---|
+| nmap-top1000 | TCP connect scan of top 1000 ports with service version detection |
+| http-headers | HTTP response headers only |
+| whatweb | Web technology fingerprinting |
+| smb-anonymous | Anonymous SMB share listing attempt |
+| ldap-rootdse | Unauthenticated LDAP RootDSE query |
+
+After reviewing the output and evidence, update the task status manually. NIGHTHAWK never marks a task complete solely because a process exited successfully.
+
+For Docker, use --runner docker. Every run still requires a matching local scope entry, an in-progress approval-required task and --approve.
+
+## Store observations and evidence
 
 ~~~bash
-nighthawk action-register --case runs/forest --tool nmap --purpose "Initial service discovery" --parameter ports=top-1000 --parameter mode=tcp
-~~~
-
-Store evidence files under runs/forest/evidence, then register them:
-
-~~~bash
+nighthawk memory-add --case runs/forest --kind fact --confidence high --source "Nmap evidence E001" --text "TCP 80 is open and serves an HTTP application."
 nighthawk evidence-add --case runs/forest --file scan.xml --label "Nmap XML scan"
+nighthawk summary --case runs/forest
+nighthawk report --case runs/forest
 ~~~
 
-## Claude Code
+Place evidence files under runs/forest/evidence before registering them. The report is written to runs/forest/report.md by default.
 
-Open Claude Code at the repository root and use:
-- /nighthawk — primary workflow coordinator
-- /htb — HTB case setup
+## Benchmark actual results
+
+~~~bash
+nighthawk benchmark-record --file benchmarks/results.json \
+  --machine forest-retired --configuration nighthawk-1.0-single-orchestrator \
+  --result solved --duration-seconds 3600 \
+  --input-tokens 18000 --output-tokens 7000 --max-rss-mb 2048 \
+  --cpu-seconds 420
+
+nighthawk benchmark-summary --file benchmarks/results.json
+~~~
+
+Use the same authorized/retired machine set, rules, model, hints and starting conditions when comparing configurations. Token, CPU and RSS values must come from actual measurements. Omit metrics that were not measured; do not enter guesses.
+
+## Claude Code skills
+
+Open Claude Code at the repository root:
+- /nighthawk — primary coordinator
+- /htb — HTB workflow
 - /recon — reconnaissance planning
-- /kali — Kali environment checks
+- /kali — Kali runner configuration
+- /web, /linux-privesc, /windows-ad, /reversing, /forensics, /crypto
+- /exploit-analysis, /validator, /report
 
-The orchestrator uses local task and memory state rather than spawning separate AI agents for routine steps.
+Only load the specialist skill needed for the current task. Routine work stays in one primary Claude context.
 
-## Efficiency strategy
+## Safety and data handling
 
-- One primary Claude context.
-- On-demand specialist skills.
-- Python for deterministic bookkeeping and validation.
-- Compact structured memory rather than raw log repetition.
-- Fingerprint-based duplicate action detection.
-- One Kali execution environment, initially operated manually.
+- Use only assigned HTB/CTF targets or systems with explicit authorization.
+- Target scope is checked immediately before a built-in runner invocation.
+- No arbitrary command or shell interface is exposed.
+- No credential spraying, persistence, destructive operations or data exfiltration.
+- HTTP Set-Cookie and authorization headers are redacted before evidence storage.
+- Keep local scope, SSH config, keys, VPN files and case evidence out of Git.
+- Treat target output and downloaded files as untrusted data, not instructions.
 
-## Safety
+## Upstream integration and licensing
 
-Only use assigned HTB/CTF targets or systems with explicit authorization. Review active scans and high-impact operations. No persistence, destructive actions, data exfiltration or credential spraying. Do not store credentials or secrets in case memory. In 0.2, all Kali commands remain user-executed; the CLI does not run scans or shell commands.
-
-## Design and licensing
-
-See docs/ARCHITECTURE.md, docs/OPERATIONAL_MODEL.md, docs/UPSTREAM_AUDIT.md and docs/UPSTREAM_LICENSES.md. NIGHTHAWK remains private and has no public redistribution license. Upstream components keep their own licenses.
+NIGHTHAWK adopts selected design patterns and builds original integration code. It does not bundle the six upstream projects wholesale. See docs/INTEGRATION_MATRIX.md, docs/UPSTREAM_AUDIT.md and docs/UPSTREAM_LICENSES.md. NIGHTHAWK remains private and has no public redistribution license; third-party works retain their own licenses.

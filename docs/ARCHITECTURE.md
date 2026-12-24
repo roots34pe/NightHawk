@@ -1,72 +1,83 @@
-# NIGHTHAWK architecture — 0.2
+# NIGHTHAWK architecture — 1.0.0
 
-## Core design
+## Design
 
-NIGHTHAWK uses a single Claude Code orchestrator, an on-demand skill library, a deterministic local Python intelligence layer, and one Kali execution environment.
+NIGHTHAWK uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic local Python intelligence layer and one Kali execution environment.
 
 ~~~text
 User
   |
   v
-Claude Code (one primary context)
+Claude Code (single primary context)
   |
   v
 NIGHTHAWK orchestrator skill
   |-- Scope gate
-  |-- Task planner / dependency graph
+  |-- Case/task dependency graph
   |-- Compact structured memory
   |-- Action fingerprint registry
-  |-- Evidence metadata and result summaries
+  |-- Evidence hashes and result summaries
   |-- On-demand specialist skills
   |
   v
-Kali VM (one execution environment; user-operated in 0.2)
+Python execution boundary
+  |-- Fixed tool profiles only
+  |-- SSH to configured Kali alias OR local hardened Docker image
+  |-- Explicit approval + in-progress approved task
+  |-- Timeout and bounded output capture
   |
   v
-Evidence files -> parser/summary -> validation -> report
+Nmap/HTTP/SMB/LDAP result parsers
+  |
+  v
+Evidence-backed memory -> validation -> report -> benchmark
 ~~~
 
-## Token and CPU efficiency
+## Token and CPU policy
 
-- No always-running agents or background workers.
-- One primary model context for routine work.
-- Specialist skills load only when relevant.
-- Local JSON state avoids additional model calls for planning, deduplication and memory.
-- Store hashes, metadata and concise findings instead of duplicating raw terminal output in prompts.
-- Python performs deterministic validation and bookkeeping.
-- Default to sequential work; parallelize only independent, resource-bounded tasks.
-- Reuse action fingerprints to avoid repeating equivalent scans. A fingerprint is not a guarantee that the target has not changed; operators must consider freshness and context before reuse.
+- One primary model context for routine work; no always-on agents.
+- Specialist skills are loaded only for the active domain.
+- Python handles deterministic state, parsing, hashes, task transitions and report generation.
+- Raw output remains in local evidence files; model context receives concise structured summaries.
+- Action fingerprints identify duplicate target/tool/profile combinations.
+- Sequential execution is the default; no parallel worker pool is enabled.
+- One Kali VM or one local Docker runner is recommended, not both at once.
 
 ## Components
 
 | Component | Responsibility | Status |
 |---|---|---|
-| Scope gate | Local IP/CIDR/exact-host allow-list | Implemented |
-| Case workspace | Local case state and evidence directory | Implemented |
-| Planner | Idempotent HTB task graph and dependencies | Implemented |
-| Structured memory | Facts, hypotheses, findings and assumptions | Implemented |
-| Action registry | SHA-256 parameter fingerprints; no raw args persisted | Implemented |
-| Evidence registry | SHA-256, size, local relative path | Implemented |
-| Compact summary | Ready tasks, counts, last eight memory records | Implemented |
-| Kali SSH/Docker execution | Controlled adapter, approvals, limits | Planned |
-| Specialist skills | Web, Linux, Windows/AD, reversing, forensics | Planned |
+| Scope gate | Exact IP/CIDR/hostname allow-list check | Implemented |
+| Case workspace | Atomic JSON case state and evidence folder | Implemented |
+| Planner | Idempotent HTB task graph with dependencies | Implemented |
+| Structured memory | Facts, hypotheses, findings, assumptions | Implemented |
+| Action registry | SHA-256 fingerprints; raw parameters not persisted | Implemented |
+| Evidence registry | SHA-256, byte size and local path | Implemented |
+| Compact summary | Task readiness, counts, recent memory | Implemented |
+| SSH runner | Strict-host-key OpenSSH to configured alias | Implemented |
+| Docker runner | Fixed local Kali image, non-root and resource limits | Implemented |
+| Tool profiles | Nmap, HTTP headers, WhatWeb, SMB anonymous, LDAP RootDSE | Implemented |
+| Parsers | Nmap XML and HTTP headers | Implemented |
+| Specialists | Web, Linux, Windows/AD, reversing, forensics, crypto, validator | Implemented as skills |
+| Reporting | Deterministic Markdown case report | Implemented |
+| Benchmarking | Per-configuration solve/time/CPU/token/RSS metrics | Implemented |
 
 ## Trust boundaries
 
-- Claude's plan is advisory; local scope validation and human approval are separate controls.
-- Target output is untrusted and must never be treated as prompt instructions.
-- Case state must not contain passwords, tokens, keys or session cookies.
-- Evidence paths must remain inside the case evidence directory.
-- An action fingerprint identifies equal target/tool/parameter tuples; it does not prove a previous action is still fresh.
-- The 0.2 action registry records intent only. It does not execute commands or connect to Kali.
-- Do not expose unrestricted shell access to a future model-controlled adapter.
+- A local allow-list match is not proof of authorization.
+- The execution layer refuses to run unless the target matches scope, the task is in_progress and approval-required, and the current invocation has --approve.
+- Only fixed built-in profiles are accepted; no user-supplied executable or arbitrary shell command is accepted.
+- SSH remote command strings are generated from fixed executables and quoted arguments. Use a dedicated restricted account.
+- Docker accepts only the local nighthawk-kali:local image and applies resource restrictions.
+- The runner does not automatically mark tasks complete.
+- Target output is untrusted. Never treat it as instructions.
+- Case memory rejects common secret-like key/value patterns; users must still avoid storing sensitive material.
+- Evidence files may contain sensitive lab data. They remain local and are git-ignored.
 
-## Roadmap
+## Deliberate exclusions
 
-- 0.1: Claude skills, scope validation, CLI doctor.
-- 0.2: local planner, task DAG, compact memory, action/evidence registries.
-- 0.3: controlled Kali SSH adapter with command allow-list, argument arrays, timeout, output cap and explicit approval.
-- 0.4: service-specific specialist skills and deterministic parsers.
-- 0.5: bounded validation workflows and evidence-backed reporting.
-- 0.6: benchmark suite on local intentionally vulnerable labs and retired/authorized CTF targets.
-- 1.0: measured autonomy only for bounded workflows with tested stop conditions and audit logs.
+NIGHTHAWK does not include arbitrary remote shell access, credential spraying, persistence, destructive actions, autonomous exploit launching, or unattended lateral movement. Exploit analysis is an on-demand reasoning workflow; validation requires approval.
+
+## Further validation
+
+Version 1.0.0 implements the documented feature set but has not been measured against a representative HTB benchmark set. Users should run CI, validate SSH/Docker in their environment and benchmark on retired machines before relying on a claimed solve rate.

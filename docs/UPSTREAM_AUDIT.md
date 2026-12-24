@@ -1,25 +1,24 @@
-# Upstream integration audit
+# Upstream integration audit — 1.0.0
 
-Audit date: 2026-12-24. This is a repository-level first pass, not a file-by-file dependency audit. Re-check default branches, licenses, and dependencies before each integration.
+NIGHTHAWK adopts selected architecture patterns and implements original adapters. It does not vendor the upstream projects wholesale.
 
-| Project | Observed value | Proposed NIGHTHAWK use | Decision |
+| Project | Evaluated capability | NIGHTHAWK use | Reuse status |
 |---|---|---|---|
-| transilienceai/communitytools | Claude Code skills, coordinator/executor/validator roles, documented `/hackthebox` workflow, Kali Docker setup | Study orchestration and HTB workflow design; optional adapter/integration | Reference first; no bulk copy |
-| x-glacier/kali-pentest | Kali SSH/Docker skill, tool categories and playbooks, approval gates | Evaluate as optional Kali adapter/playbook source | Reference first; Apache-2.0 compliance required if vendored |
-| marvang/ctf-agent | Docker/Kali CTF agent; README documents HTB/VPN mode, Docker Compose and mounted workspace | Study container isolation, session logging and context handoff | Hold; root `LICENSE` not found; no reuse until clarified |
-| isaacs-12/pentest-agent | Planner/executor/analyzer pattern, MIT repository license, XBOW benchmark claim | Study task decomposition and validation; do not equate XBOW results with HTB | Reference first |
-| DC205/kali-skill | Claude skill for SSH access to a dedicated Kali host; MIT license | Compare SSH workflow and tool inventory | Reference first |
-| elementalsouls/Claude-BugHunter | Web/bug-bounty skill bundle; MIT code and CC BY 4.0 content, with upstream attribution notes | Selective inspiration for web workflows; content requires attribution and compatible reuse | Do not bulk copy |
+| transilienceai/communitytools | HTB workflow, coordinator/executor/validator separation, Kali container concepts | Single orchestrator skill, dependency task graph, optional validation skill | Design patterns only |
+| x-glacier/kali-pentest | Kali tool inventory, playbooks, SSH and Docker operation | Five fixed discovery/read-only profiles and controlled SSH/Docker runner | Original adapter implementation |
+| marvang/ctf-agent | Docker-oriented CTF workflow, session logging and context handoff | Local JSON case state, compact summaries and benchmark metrics | Design patterns only; no code copied |
+| isaacs-12/pentest-agent | Planner/executor/analyzer, deduplication and structured validation | Python task graph, action fingerprints, result parsers and validator skill | Design patterns only |
+| DC205/kali-skill | SSH operation of a dedicated Kali host | SSH alias configuration and Kali specialist workflow | Design patterns only |
+| elementalsouls/Claude-BugHunter | Web-security skill organization | On-demand web specialist and web workflow taxonomy | No source/content copied |
 
-## Audit rules
+## Review conclusions
 
-Before copying any file:
-1. Record exact source URL, commit SHA, author/copyright, and applicable license.
-2. Check root license plus file-level headers and bundled third-party content.
-3. Preserve copyright and license text; add Apache NOTICE material where required.
-4. For CC BY 4.0 content, retain attribution, license link, indication of changes, and source link.
-5. Inspect scripts, dependencies, installation hooks, telemetry, network calls, and command execution.
-6. Prefer an adapter, submodule, or documented optional installation over copying.
-7. Maintain a component-level inventory in `UPSTREAM_LICENSES.md`.
+- Do not run separate always-on AI agents for each specialist. Use one orchestrator and load focused skills on demand.
+- Do not duplicate SSH and Docker implementations. NIGHTHAWK exposes one fixed runner interface.
+- Use Python for deterministic task management, parsing, hashes and report generation.
+- Keep upstream source trees, scripts, payloads, wordlists and nested skills out until separately audited.
+- Benchmark performance empirically. An upstream project's benchmark claim is not proof of NIGHTHAWK performance.
 
-A root `LICENSE` does not automatically prove that every vendored payload, wordlist, generated dataset, or nested dependency has the same license. Repository marketing claims and benchmark results are not independently validated here.
+## Integration boundary
+
+The 1.0 runner supports only Nmap TCP connect discovery, HTTP headers, WhatWeb fingerprinting, anonymous SMB listing and LDAP RootDSE queries. It does not provide arbitrary shell access, credential attacks, autonomous exploitation or persistence.

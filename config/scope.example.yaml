@@ -1,7 +1,7 @@
 # Copy to scope.yaml. Keep scope.yaml out of version control.
-# Replace this documentation-only address with the exact assigned lab target.
+# Documentation-only address from RFC 5737; replace with your exact assigned lab target.
 targets:
   - id: example-only
-    description: Documentation placeholder; not an authorized real target.
+    description: Placeholder; not an authorized real target.
     hosts:
       - "192.0.2.10"

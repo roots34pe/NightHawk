@@ -12,8 +12,10 @@ build/
 .env.*
 !.env.example
 config/scope.yaml
+config/execution.yaml
 runs/
 evidence/
+benchmarks/
 *.pcap
 *.pcapng
 *.key

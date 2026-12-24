@@ -1,0 +1,9 @@
+# Runtime policy reference. NIGHTHAWK runs built-in profiles only.
+# SSH uses an alias in ~/.ssh/config, key-based auth and known_hosts.
+runner: ssh
+ssh_host_alias: kali-lab
+docker_image: nighthawk-kali:local
+timeout_seconds: 300
+max_output_bytes: 1048576
+# Built-in profiles: nmap-top1000, http-headers, whatweb, smb-anonymous, ldap-rootdse
+# Every active invocation requires --approve, a task in progress, and a local scope match.

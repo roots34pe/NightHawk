@@ -1,46 +1,50 @@
-# NIGHTHAWK operating model
+# NIGHTHAWK operating model — 1.0.0
 
-## One orchestrator, not an agent swarm
+## One orchestrator
 
-Claude Code remains the only routine reasoning orchestrator. Specialist skills are focused instruction sets and are loaded on demand. A separate subagent is reserved for work that benefits from independent context, such as a second-opinion validation or a large isolated code review.
+Claude Code is the primary reasoning surface. The orchestrator skill coordinates local case state. Specialist skills are loaded only when relevant; they are not independent always-on agents.
 
-## Local state
-
-Each case stores one case.json file and an evidence directory:
+## Local case layout
 
 ~~~text
 runs/<case-id>/
   case.json
   evidence/
-    scan.xml
-    http-response.txt
+    <timestamp>-<profile>-<runner>.txt
+  report.md
 ~~~
 
-case.json stores case metadata, task graph and dependencies, structured facts/hypotheses/findings, action fingerprints and evidence references. Do not store raw scan output in case.json; keep it in evidence files.
+case.json stores case metadata, task graph and dependencies, structured facts/hypotheses/findings, action fingerprints and evidence references. Raw output is kept in evidence files rather than case memory. The run and evidence directories are git-ignored.
+
+## Task model
+
+Tasks move through pending, in_progress, completed, blocked or skipped. A task can become in_progress/completed only after dependencies are completed or skipped. Active runner tasks must be marked in_progress and approval-required.
+
+The baseline HTB plan is idempotent: rerunning plan does not append a second copy.
 
 ## Action deduplication
 
-Action fingerprints are SHA-256 hashes of target, tool identifier and sorted parameters. NIGHTHAWK stores the hash but not the parameter values. Equivalent registrations return the existing record.
+Action fingerprints are SHA-256 hashes of target, tool/profile and normalized runner parameters. Raw command parameter values are not stored. Equivalent registrations return the existing record. Use --refresh only when a repeat is justified.
 
-This avoids duplicate planned work, but it is not a scan cache with guaranteed freshness. Before reusing an old result, consider target changes, elapsed time, changed scan options and engagement phase.
+A fingerprint is not a freshness guarantee. Consider elapsed time, target changes, scan options and engagement phase before reusing results.
 
-## Task state
+## Evidence
 
-Tasks move through pending, in_progress, completed, blocked or skipped. A task can become in_progress/completed only after dependencies are completed or skipped. The HTB baseline plan is idempotent: rerunning plan does not append a second copy.
-
-## Evidence handling
-
-Evidence files must already exist under the case evidence directory. Registering evidence calculates SHA-256 and size; it does not copy, upload, execute or parse the file.
+Evidence is already present in the case evidence folder before it is registered. NIGHTHAWK computes SHA-256 and size and records a relative path. It does not upload evidence. HTTP cookie and authorization headers are redacted before saved output. Avoid recording secrets in manual memory or benchmark notes.
 
 ## Resource policy
 
-- One Kali VM or dedicated host.
-- No always-on model agents.
-- Start sequentially.
-- At most two independent tasks may be considered for parallel execution in a future adapter; the 0.2 CLI does not launch parallel jobs.
-- Use tool output filters and structured parsers before passing findings to Claude.
-- Keep large raw output out of model context.
+- One Kali VM or a single local Docker runner.
+- No always-on AI agents.
+- Sequential tasks by default.
+- Local parsing and summarization before model-context ingestion.
+- Fixed timeout and bounded evidence output on built-in profiles.
+- Benchmark token, CPU and memory metrics only when actually measured.
 
-## Current limitation
+## Runners
 
-Version 0.2 is a planning, memory and evidence foundation. The user still runs commands manually in Kali. The action registry does not execute commands. The SSH and Docker adapters are future work.
+SSH uses an alias in the user's OpenSSH config, key-based authentication, strict host-key checking and a dedicated Kali account. Docker uses only the locally built NIGHTHAWK image, host networking, a read-only filesystem, dropped capabilities, a non-root UID and CPU/memory/PID limits.
+
+## Version 1.0 limitations
+
+The runner provides built-in discovery/read-only profiles, not a general shell or exploit launcher. It does not automatically exploit a finding, mark a vulnerability confirmed, or mark a task complete. Those decisions require human review and evidence.

@@ -5,8 +5,10 @@ import json
 import platform
 import shutil
 import sys
+from pathlib import Path
 
 from nighthawk import __version__
+from nighthawk.benchmark import BenchmarkError, record_result, summarize
 from nighthawk.engine import (
     WorkspaceError,
     add_evidence,
@@ -21,19 +23,22 @@ from nighthawk.engine import (
     update_action,
     update_task,
 )
+from nighthawk.executor import ExecutionError, PROFILES, execute_profile
+from nighthawk.parsers import ParseError, parse_http_headers, parse_nmap_xml
+from nighthawk.report import write_report
 from nighthawk.scope import ScopeError, is_in_scope, load_scope
 
-KALI_TOOLS = ("nmap", "curl", "ffuf", "gobuster", "feroxbuster", "whatweb", "smbclient")
+KALI_TOOLS = ("nmap", "curl", "ffuf", "gobuster", "feroxbuster", "whatweb", "smbclient", "ldapsearch")
 
 
 def doctor() -> int:
     print(f"NIGHTHAWK {__version__}")
     print(f"Python: {platform.python_version()}")
     print(f"OS: {platform.system()} {platform.release()}")
-    print("Tool availability:")
+    print("Local tool availability:")
     for tool in KALI_TOOLS:
         print(f"  {tool}: {'found' if shutil.which(tool) else 'not found'}")
-    print("\nThis command only checks local availability; it does not execute scans.")
+    print("Doctor checks local binaries only; it does not run scans.")
     return 0
 
 
@@ -59,7 +64,7 @@ def _parameters(items: list[str]) -> dict[str, str]:
     result: dict[str, str] = {}
     for item in items:
         if "=" not in item:
-            raise WorkspaceError(f"Parameter must use key=value format: {item.split('=')[0]}")
+            raise WorkspaceError("Each parameter must use key=value format.")
         key, value = item.split("=", 1)
         key = key.strip()
         if not key or key in result:
@@ -106,7 +111,7 @@ def main() -> int:
     task_update.add_argument("--status", choices=["pending", "in_progress", "completed", "blocked", "skipped"], required=True)
     task_update.add_argument("--summary", default="")
 
-    memory_add = commands.add_parser("memory-add", help="Store a compact structured case fact")
+    memory_add = commands.add_parser("memory-add", help="Store a compact structured observation")
     memory_add.add_argument("--case", required=True)
     memory_add.add_argument("--kind", choices=["fact", "hypothesis", "finding", "assumption"], required=True)
     memory_add.add_argument("--text", required=True)
@@ -134,8 +139,45 @@ def main() -> int:
     evidence_add.add_argument("--file", required=True)
     evidence_add.add_argument("--label", required=True)
 
-    summary_parser = commands.add_parser("summary", help="Print a compact context summary")
+    run_parser = commands.add_parser("run", help="Run a built-in Kali profile after explicit approval")
+    run_parser.add_argument("--case", required=True)
+    run_parser.add_argument("--task-id", required=True)
+    run_parser.add_argument("--scope", default="config/scope.yaml")
+    run_parser.add_argument("--profile", choices=sorted(PROFILES), required=True)
+    run_parser.add_argument("--runner", choices=["ssh", "docker"], default="ssh")
+    run_parser.add_argument("--ssh-host")
+    run_parser.add_argument("--docker-image", default="nighthawk-kali:local")
+    run_parser.add_argument("--timeout", type=int, default=300)
+    run_parser.add_argument("--approve", action="store_true", help="Explicitly approve this one invocation")
+    run_parser.add_argument("--refresh", action="store_true", help="Allow repeating a previously registered action")
+
+    summary_parser = commands.add_parser("summary", help="Print compact context summary")
     summary_parser.add_argument("--case", required=True)
+
+    report_parser = commands.add_parser("report", help="Generate a Markdown case report")
+    report_parser.add_argument("--case", required=True)
+    report_parser.add_argument("--output")
+
+    nmap_parse = commands.add_parser("parse-nmap", help="Parse an existing Nmap XML file")
+    nmap_parse.add_argument("--file", required=True)
+
+    headers_parse = commands.add_parser("parse-headers", help="Parse HTTP response headers")
+    headers_parse.add_argument("--file", required=True)
+
+    benchmark_record = commands.add_parser("benchmark-record", help="Record a measured lab benchmark result")
+    benchmark_record.add_argument("--file", default="benchmarks/results.json")
+    benchmark_record.add_argument("--machine", required=True)
+    benchmark_record.add_argument("--configuration", default="nighthawk-1.0-single-orchestrator")
+    benchmark_record.add_argument("--result", choices=["solved", "partial", "unsolved"], required=True)
+    benchmark_record.add_argument("--duration-seconds", type=float, required=True)
+    benchmark_record.add_argument("--input-tokens", type=int)
+    benchmark_record.add_argument("--output-tokens", type=int)
+    benchmark_record.add_argument("--max-rss-mb", type=float)
+    benchmark_record.add_argument("--cpu-seconds", type=float)
+    benchmark_record.add_argument("--notes", default="")
+
+    benchmark_summary = commands.add_parser("benchmark-summary", help="Summarize measured lab results")
+    benchmark_summary.add_argument("--file", default="benchmarks/results.json")
 
     args = parser.parse_args()
     try:
@@ -166,14 +208,18 @@ def main() -> int:
                     print(f"  depends on: {', '.join(task['depends_on'])}")
             return 0
         if args.command == "task-add":
-            task, created = add_task(args.case, args.title, args.phase, args.depends_on, args.action_key, args.approval)
+            task, created = add_task(
+                args.case, args.title, args.phase, args.depends_on, args.action_key, args.approval
+            )
             print(("Created" if created else "Already exists") + f": {task['id']} {task['title']}")
             return 0
         if args.command == "task-update":
             _print_json(update_task(args.case, args.task_id, args.status, args.summary))
             return 0
         if args.command == "memory-add":
-            item, created = add_memory(args.case, args.kind, args.text, args.source, args.confidence, args.evidence)
+            item, created = add_memory(
+                args.case, args.kind, args.text, args.source, args.confidence, args.evidence
+            )
             print(("Added" if created else "Duplicate; reused") + f" memory {item['id']}")
             return 0
         if args.command == "memory-list":
@@ -181,7 +227,9 @@ def main() -> int:
             _print_json(data["memory"])
             return 0
         if args.command == "action-register":
-            item, created = register_action(args.case, args.tool, args.purpose, _parameters(args.parameter))
+            item, created = register_action(
+                args.case, args.tool, args.purpose, _parameters(args.parameter)
+            )
             print(("Registered" if created else "Duplicate; reuse previous result") + f" action {item['id']}")
             print(f"Fingerprint: {item['fingerprint']}")
             print("No command was executed; only a hash and metadata were stored.")
@@ -194,10 +242,47 @@ def main() -> int:
             print(("Registered" if created else "Duplicate; reused") + f" evidence {item['id']}")
             _print_json(item)
             return 0
+        if args.command == "run":
+            result = execute_profile(
+                args.case, args.scope, args.profile, args.runner, args.task_id, args.approve,
+                args.ssh_host, args.docker_image, args.timeout, args.refresh,
+            )
+            compact = {key: value for key, value in result.items() if key != "output"}
+            if args.profile == "nmap-top1000":
+                try:
+                    compact["parsed"] = parse_nmap_xml(str(result["output"]))
+                except ParseError as exc:
+                    compact["parse_warning"] = str(exc)
+                    compact["output_tail"] = str(result["output"])[-2000:]
+            elif args.profile == "http-headers":
+                compact["parsed"] = parse_http_headers(str(result["output"]))
+            else:
+                compact["output_preview"] = str(result["output"])[:4000]
+            _print_json(compact)
+            return 0 if result["exit_code"] == 0 else 4
         if args.command == "summary":
             _print_json(compact_summary(args.case))
             return 0
-    except (WorkspaceError, ScopeError) as exc:
+        if args.command == "report":
+            print(write_report(args.case, args.output))
+            return 0
+        if args.command == "parse-nmap":
+            _print_json(parse_nmap_xml(Path(args.file).read_text(encoding="utf-8", errors="replace")))
+            return 0
+        if args.command == "parse-headers":
+            _print_json(parse_http_headers(Path(args.file).read_text(encoding="utf-8", errors="replace")))
+            return 0
+        if args.command == "benchmark-record":
+            _print_json(record_result(
+                args.file, args.machine, args.result, args.duration_seconds,
+                args.input_tokens, args.output_tokens, args.max_rss_mb, args.notes,
+                args.configuration, args.cpu_seconds,
+            ))
+            return 0
+        if args.command == "benchmark-summary":
+            _print_json(summarize(args.file))
+            return 0
+    except (WorkspaceError, ScopeError, ExecutionError, ParseError, BenchmarkError, OSError) as exc:
         print(f"NIGHTHAWK error: {exc}", file=sys.stderr)
         return 2
     return 1

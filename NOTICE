@@ -2,7 +2,8 @@ NIGHTHAWK is an independent project. It is not affiliated with or endorsed by
 Hack The Box, TryHackMe, Anthropic, Kali Linux, or the upstream projects listed
 in docs/UPSTREAM_LICENSES.md.
 
-No upstream source code or skill content is bundled in this foundation release.
-Upstream projects are referenced for evaluation and potential optional
-integration only. Any future vendoring must include file-level license review,
-required notices, and attribution.
+NIGHTHAWK 1.0.0 contains original integration code and original skill content.
+No upstream source code, upstream skill corpus, payload library or wordlist is
+bundled in this release. Upstream projects are referenced for design evaluation
+and optional future integration only. Any future vendoring must include
+file-level license review, required notices and attribution.

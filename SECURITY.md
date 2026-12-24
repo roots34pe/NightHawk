@@ -1,20 +1,18 @@
 # Security policy
 
-NIGHTHAWK is for authorized CTFs, training environments, and security assessments.
+NIGHTHAWK is for assigned HTB/TryHackMe machines, authorized CTFs, local intentionally vulnerable labs and systems with explicit written authorization.
 
-## Supported scope
+## Supported execution boundary
 
-- Hack The Box and TryHackMe machines assigned to the user.
-- Local intentionally vulnerable labs.
-- Systems with explicit written authorization and defined scope.
+Version 1.0 runs only fixed discovery/read-only profiles through a preconfigured SSH alias or the locally built nighthawk-kali:local Docker image. Each invocation requires an in-scope target, an in-progress task marked approval-required, and an explicit --approve flag.
 
-## Guardrails
+NIGHTHAWK does not expose arbitrary shell execution, credential spraying, persistence, destructive actions, data exfiltration or unattended exploit execution.
 
-- Do not test targets outside the explicit engagement scope.
-- Do not run destructive, persistence, credential-spraying, or data-exfiltration actions.
-- Review active scans and exploitation steps before execution.
-- Do not commit secrets, VPN profiles, private keys, passwords, tokens, or customer data.
-- Report vulnerabilities through the asset owner's approved disclosure channel.
+## Data handling
+
+- Do not commit scope files, VPN profiles, SSH keys, passwords, tokens, session cookies, customer data or case evidence.
+- HTTP cookie and authorization headers are redacted in stored output.
+- Keep case evidence local and review it before sharing.
 
 ## Reporting a vulnerability in NIGHTHAWK
 
