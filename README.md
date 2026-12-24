@@ -4,7 +4,7 @@
 
 NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic Python intelligence layer, and one controlled Kali runner.
 
-## Version 1.2.0 — unified framework with CTF autopilot and candidate triage
+## Version 1.4.0 — reconnaissance, candidate triage and authenticated flag collection
 
 ### Included
 
@@ -27,13 +27,13 @@ NIGHTHAWK combines selected architecture patterns from CTF and penetration-testi
 
 - No arbitrary shell command execution through NIGHTHAWK.
 - Autopilot performs bounded autonomous reconnaissance, not unattended exploitation, credential attacks, persistence or destructive operations.
-- No automatic Metasploit execution or exploit payload launching.
+- No automatic Metasploit execution, exploit payload launching, shell establishment or privilege escalation.
 - Specialist skills provide task-specific reasoning; they are not independent always-on model agents.
 - Token metrics must be entered from actual provider usage; NIGHTHAWK does not estimate or fabricate them.
 - The SSH adapter uses a remote login shell to invoke only fixed built-in profiles. Use a dedicated restricted Kali account.
 - Docker host networking is Linux-oriented. For Windows hosts, SSH to a Kali VM is the recommended runner.
 
-Version 1.3.0 adds a compact two-IP launcher for the existing bounded reconnaissance workflow. It is not an autonomous exploit-to-root solver and does not retrieve user.txt or root.txt.
+Version 1.3.0 added a compact two-IP launcher for bounded reconnaissance. Version 1.4.0 adds authenticated SSH flag collection after target access has already been configured.
 
 ## Requirements
 
@@ -75,6 +75,20 @@ nighthawk quickstart --kali-ip 192.0.2.20 --target 198.51.100.23 --ssh-user kali
 Prerequisites: the local machine must have OpenSSH; Kali must accept key-based SSH for the selected user; the Kali host key must already be trusted; and Kali must have Nmap, curl, WhatWeb, smbclient and ldapsearch as needed. The quickstart fails closed on SSH errors and preserves the generated case/report for diagnosis.
 
 **Scope of this command:** it automates the currently implemented reconnaissance and read-only enumeration. It does not launch exploits, obtain a shell, perform privilege escalation, or retrieve user.txt/root.txt.
+
+## Authenticated flag collection (1.4.0)
+
+After target SSH access is already configured on Kali, collect standard HTB flags:
+
+~~~bash
+nighthawk flags --case runs/<case-id> --scope runs/<case-id>/scope.yaml \
+  --kali-ip <KALI_IPV4> --target-user <TARGET_SSH_USER> --kali-ssh-user kali \
+  --root-via-sudo
+~~~
+
+The target user must already be able to read its own `/home/<user>/user.txt`. The root read uses direct access by default; `--root-via-sudo` explicitly requests only `sudo -n cat -- /root/root.txt`, which succeeds only when passwordless sudo is already configured. Both SSH hops use key-based BatchMode authentication and strict host-key checking. The exact case target is checked against the supplied scope file.
+
+Flag values are printed to the terminal but are not saved into the case. Evidence stores only collection status and SHA-256 hashes. This helper does not establish shells, exploit services or automate privilege escalation; it requires authenticated SSH access to the target.
 
 ## Configure target scope
 
@@ -202,7 +216,7 @@ Only load the specialist skill needed for the current task. Routine work stays i
 
 - Use only assigned HTB/CTF targets or systems with explicit authorization.
 - Target scope is checked immediately before a built-in runner invocation.
-- No arbitrary command or shell interface is exposed.
+- No arbitrary command or shell interface is exposed; the flag collector reads only the two fixed flag paths.
 - No credential spraying, persistence, destructive operations or data exfiltration.
 - HTTP Set-Cookie and authorization headers are redacted before evidence storage.
 - Keep local scope, SSH config, keys, VPN files and case evidence out of Git.

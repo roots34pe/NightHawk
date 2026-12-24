@@ -37,6 +37,7 @@ from nighthawk.executor import ExecutionError, PROFILES, execute_profile
 from nighthawk.parsers import ParseError, parse_http_headers, parse_nmap_xml
 from nighthawk.report import write_report
 from nighthawk.quickstart import QuickstartError, run_quickstart
+from nighthawk.flags import FlagCollectionError, collect_flags
 from nighthawk.scope import ScopeError, is_in_scope, load_scope
 
 KALI_TOOLS = ("nmap", "curl", "ffuf", "gobuster", "feroxbuster", "whatweb", "smbclient", "ldapsearch")
@@ -228,6 +229,21 @@ def main() -> int:
     quickstart_parser.add_argument("--ssh-user", default="kali")
     quickstart_parser.add_argument("--timeout", type=int, default=300)
 
+    flags_parser = commands.add_parser(
+        "flags", help="Read user.txt and root.txt through preconfigured target SSH access"
+    )
+    flags_parser.add_argument("--case", required=True)
+    flags_parser.add_argument("--scope", required=True)
+    flags_parser.add_argument("--kali-ip", required=True)
+    flags_parser.add_argument("--target-user", required=True)
+    flags_parser.add_argument("--kali-ssh-user", default="kali")
+    flags_parser.add_argument("--timeout", type=int, default=30)
+    flags_parser.add_argument(
+        "--root-via-sudo", action="store_true",
+        help="Use sudo -n for the single /root/root.txt read (requires existing passwordless sudo)"
+    )
+    flags_parser.add_argument("--refresh", action="store_true")
+
     summary_parser = commands.add_parser("summary", help="Print compact context summary")
     summary_parser.add_argument("--case", required=True)
 
@@ -380,6 +396,19 @@ def main() -> int:
                 args.kali_ip, args.target, ssh_user=args.ssh_user, timeout_seconds=args.timeout
             ))
             return 0
+        if args.command == "flags":
+            flag_result = collect_flags(
+                case_dir=args.case,
+                scope_path=args.scope,
+                kali_ip=args.kali_ip,
+                target_user=args.target_user,
+                kali_user=args.kali_ssh_user,
+                timeout_seconds=args.timeout,
+                root_via_sudo=args.root_via_sudo,
+                refresh=args.refresh,
+            )
+            _print_json(flag_result)
+            return 0 if flag_result["status"] in {"complete", "partial"} else 4
         if args.command == "summary":
             _print_json(compact_summary(args.case))
             return 0
@@ -402,7 +431,7 @@ def main() -> int:
         if args.command == "benchmark-summary":
             _print_json(summarize(args.file))
             return 0
-    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, QuickstartError, ParseError, BenchmarkError, OSError) as exc:
+    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, QuickstartError, FlagCollectionError, ParseError, BenchmarkError, OSError) as exc:
         print(f"NIGHTHAWK error: {exc}", file=sys.stderr)
         return 2
     return 1
