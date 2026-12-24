@@ -1,0 +1,9 @@
+# Copy to scope.yaml. Keep scope.yaml out of version control.
+# Add only targets explicitly assigned to you by the platform or system owner.
+targets:
+  - id: htb-lab-example
+    description: Replace with the current assigned HTB machine.
+    hosts:
+      - "10.10.11.23"
+      # - "10.10.11.0/24"
+      # - "example.lab"
