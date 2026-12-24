@@ -31,7 +31,9 @@ def test_agent_definitions_are_complete_and_read_only() -> None:
     for path in files:
         metadata, body = _read_agent(path)
         assert metadata.get("name") == path.stem
-        assert metadata.get("description")
+        description = metadata.get("description")
+        assert isinstance(description, str)
+        assert "use proactively" in description.lower()
         assert metadata.get("model") == "inherit"
         assert isinstance(metadata.get("maxTurns"), int)
         assert metadata["maxTurns"] > 0
