@@ -1,16 +1,18 @@
 ---
 name: windows-ad
-description: Assess Windows hosts and Active Directory paths in an explicitly authorized lab.
+description: Research Windows local privilege and Active Directory misconfiguration hypotheses from NIGHTHAWK evidence.
 disable-model-invocation: true
 ---
 
-# Windows and Active Directory specialist
+# Windows and Active Directory research
 
-- Confirm the case scope includes the domain controller, member hosts and relevant subnets before proposing network activity.
-- Build a directory map from observed domain, DNS, LDAP, SMB, Kerberos and host information.
-- Distinguish anonymous information, authenticated user visibility and privileged directory access.
-- Track users, groups, computers, SPNs, sessions, delegation settings, ACLs and trust relationships as separate evidence-backed records.
-- For each attack-path hypothesis, identify the specific misconfiguration and evidence that supports it.
-- Prefer read-only enumeration and low-impact validation. Ask for approval before password authentication attempts or actions that change directory/host state.
-- Do not conduct password spraying, persistence, destructive changes or testing outside the authorized domain/lab.
-- Never put passwords, hashes, tickets, tokens or private keys into case memory.
+- Confirm the case scope includes the relevant host/domain and that the evidence belongs to the exact target.
+- Build a directory map only from observed domain, DNS, LDAP, SMB, Kerberos and host information.
+- Delegate local Windows host-audit evidence to `nighthawk-windows-privesc-researcher`.
+- Track identities, groups, computers, SPNs, sessions, delegation settings, ACLs, service context, scheduled tasks, token privileges and installer policy as separate evidence-backed observations.
+- Research applicable Microsoft documentation, vendor advisories and patch/build details.
+- Distinguish a policy indicator or unusual privilege from a confirmed attack path.
+- Use `nighthawk-hypothesis-validator` to challenge material claims.
+- Record supporting evidence, missing facts, confidence and safe read-only follow-up checks in case memory.
+
+Do not conduct password spraying, execute exploits, abuse tokens/ACLs/delegation, establish shells, persist, make destructive changes or test outside the authorized domain/lab. Do not claim SYSTEM or administrator access without independent evidence of the effective identity.
