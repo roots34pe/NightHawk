@@ -70,3 +70,31 @@ def test_only_known_profiles_exist():
     }
     with pytest.raises(ExecutionError):
         _profile_arguments("shell", "10.0.0.1")
+
+
+def test_web_target_override_cannot_change_case_host(tmp_path):
+    from nighthawk.engine import update_task
+
+    case = create_case("override-test", "192.0.2.10", tmp_path / "runs")
+    tasks = add_htb_plan(case)
+    update_task(case, tasks[0]["id"], "in_progress")
+    update_task(case, tasks[0]["id"], "completed")
+    update_task(case, tasks[1]["id"], "in_progress")
+
+    scope = tmp_path / "scope.yaml"
+    scope.write_text(
+        "targets:\n  - id: test\n    hosts:\n      - '192.0.2.10'\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ExecutionError, match="exact case target"):
+        execute_profile(
+            case,
+            scope,
+            "http-headers",
+            "ssh",
+            tasks[1]["id"],
+            True,
+            ssh_host="kali-lab",
+            target_override="http://192.0.2.11:80/",
+        )

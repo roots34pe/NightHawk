@@ -6,6 +6,8 @@
 
 Use an alias already configured in the user's SSH config. NIGHTHAWK invokes OpenSSH with BatchMode, strict host-key checking, connection timeout and keepalive options. Password prompts and host-key auto-acceptance are disabled. Private keys stay outside the repository.
 
+Example:
+
 ~~~sshconfig
 Host kali-lab
     HostName 192.0.2.20
@@ -31,16 +33,18 @@ The container uses host networking for reachability, a read-only root filesystem
 
 - nmap-top1000: TCP connect scan, top 1000 ports, service version detection, XML output.
 - http-headers: HEAD request only; Set-Cookie and authorization headers are redacted before evidence storage.
-- whatweb: web technology fingerprinting.
+- whatweb: low-aggression web technology fingerprinting with redirects disabled.
 - smb-anonymous: anonymous SMB share listing attempt.
 - ldap-rootdse: unauthenticated LDAP RootDSE query.
 
 ## Execution rules
 
 - Only built-in profiles are accepted; there is no arbitrary shell command interface.
-- Every invocation requires --approve and an exact task ID.
+- Manual profile invocation requires --approve and an exact task ID.
+- Autopilot requires --confirm-authorized-ctf and a fresh task graph; it is limited to single-target discovery and read-only enumeration.
 - The task must already be in_progress and marked approval-required.
 - The case target is checked against the local scope file immediately before execution.
+- Web target overrides must refer to the exact case host; no cross-host pivot is allowed.
 - SSH uses a fixed executable and safely quoted generated arguments.
 - Docker uses only the locally built nighthawk-kali:local image and an argv array.
 - Timeout is between 5 and 1800 seconds.

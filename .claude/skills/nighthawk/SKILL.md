@@ -1,6 +1,6 @@
 ---
 name: nighthawk
-description: Coordinate an authorized CTF or HTB engagement using NIGHTHAWK's task graph, Kali profiles and compact evidence memory.
+description: Coordinate authorized HTB/CTF work using NIGHTHAWK's planner, bounded autopilot and compact evidence memory.
 disable-model-invocation: true
 ---
 
@@ -14,16 +14,23 @@ You are the single primary reasoning orchestrator. Do not spawn multiple AI agen
 2. Confirm the exact target appears in config/scope.yaml.
 3. Create a local case using case-init, then generate the htb-basic task graph.
 4. Read summary and task-list before proposing the next operation.
+5. For an explicitly authorized CTF, offer the bounded autopilot recon workflow.
+
+## Bounded CTF autopilot
+
+When the user explicitly confirms this is their assigned CTF target, invoke the autopilot skill and run the nighthawk autopilot command. It performs only single-target Nmap TCP discovery, conditional anonymous SMB/LDAP enumeration and low-aggression web identification on at most three discovered ports. It updates evidence and tasks without spawning extra AI agents.
+
+After autopilot completes, analyze the resulting evidence, load only the relevant specialist skill and prepare evidence-backed hypotheses. Autopilot does not exploit vulnerabilities or perform privilege escalation.
 
 ## Operating loop
 
 1. Select the next READY task in dependency order.
 2. Load only the relevant specialist skill (web, Linux, Windows/AD, reversing, forensics, crypto or validator).
 3. Review task approval requirements and current evidence.
-4. Before a network operation, explain its purpose and impact, obtain user approval, then mark the task in_progress.
-5. Run only a built-in profile with --approve and the exact task ID. Arbitrary shell commands are not supported.
+4. For any action outside the bounded autopilot profiles, explain purpose and impact and obtain separate user approval.
+5. Run only built-in profiles with the exact task ID and explicit approval. Arbitrary shell commands are not supported.
 6. Store raw tool output under the ignored case evidence directory; register its hash.
-7. Parse relevant data locally and add concise facts, hypotheses or findings with evidence IDs.
+7. Parse relevant data locally and add concise facts, hypotheses, findings and evidence references.
 8. Mark a task completed only after reviewing its output and confirming the intended result.
 9. Refresh the compact summary after each major phase or context handoff.
 
@@ -33,7 +40,7 @@ You are the single primary reasoning orchestrator. Do not spawn multiple AI agen
 - Load one specialist skill at a time.
 - Use local parsers and task state instead of repeatedly reading entire terminal logs.
 - Deduplicate action fingerprints; use --refresh only when a repeat is justified.
-- Run tasks sequentially by default. Avoid always-on agents and duplicate scans.
+- Run tasks sequentially. Avoid always-on agents and duplicate scans.
 - Use a separate validator/subagent only when independent reasoning materially reduces uncertainty.
 
 ## Safety

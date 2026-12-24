@@ -180,6 +180,7 @@ def execute_profile(
     docker_image: str | None = None,
     timeout_seconds: int = 300,
     refresh: bool = False,
+    target_override: str | None = None,
 ) -> dict[str, object]:
     if not approved:
         raise ExecutionError("Execution is disabled unless --approve is supplied for this invocation.")
@@ -198,7 +199,11 @@ def execute_profile(
     if any(task_by_id[dep]["status"] not in {"completed", "skipped"} for dep in task["depends_on"]):
         raise ExecutionError("Complete or skip task dependencies before running this profile.")
 
-    spec, arguments, scope_target = _profile_arguments(profile, case_data["target"])
+    effective_target = target_override or case_data["target"]
+    spec, arguments, scope_target = _profile_arguments(profile, effective_target)
+    case_target = str(case_data["target"]).strip().lower().rstrip(".")
+    if scope_target.strip().lower().rstrip(".") != case_target:
+        raise ExecutionError("Target override must refer to the exact case target; cross-host redirects/pivots are not allowed.")
     try:
         entries = load_scope(scope_path)
     except ScopeError as exc:
@@ -214,6 +219,7 @@ def execute_profile(
         "docker_image": docker_image or "",
         "timeout": str(timeout_seconds),
         "profile_version": "1",
+        "target_override": effective_target,
     }
     action, created = register_action(
         case_dir,
@@ -275,7 +281,7 @@ def execute_profile(
         "profile": profile,
         "runner": runner,
         "task_id": task_id,
-        "target": case_data["target"],
+        "target": effective_target,
         "exit_code": completed.returncode,
         "output": output,
         "output_truncated": truncated,

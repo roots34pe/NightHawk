@@ -4,7 +4,7 @@
 
 NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic Python intelligence layer, and one controlled Kali runner.
 
-## Version 1.0.0 — unified framework
+## Version 1.1.0 — unified framework with CTF autopilot
 
 ### Included
 
@@ -20,18 +20,19 @@ NIGHTHAWK combines selected architecture patterns from CTF and penetration-testi
 - Nmap XML and HTTP header parsers; sensitive HTTP headers are redacted in stored output.
 - Measured benchmark recorder with per-configuration solve-rate, duration, CPU, token and RSS summaries.
 - Python 3.11/3.12 GitHub Actions test workflow.
+- Bounded CTF autopilot for single-target Nmap discovery and conditional SMB, LDAP and web enumeration.
 
 ### Deliberate limitations
 
 - No arbitrary shell command execution through NIGHTHAWK.
-- No unattended or autonomous exploitation, credential attacks, persistence or destructive operations.
+- Autopilot performs bounded autonomous reconnaissance, not unattended exploitation, credential attacks, persistence or destructive operations.
 - No automatic Metasploit execution or exploit payload launching.
 - Specialist skills provide task-specific reasoning; they are not independent always-on model agents.
 - Token metrics must be entered from actual provider usage; NIGHTHAWK does not estimate or fabricate them.
 - The SSH adapter uses a remote login shell to invoke only fixed built-in profiles. Use a dedicated restricted Kali account.
 - Docker host networking is Linux-oriented. For Windows hosts, SSH to a Kali VM is the recommended runner.
 
-Version 1.0.0 is a feature-complete first unified release for the documented scope, not a claim of production certification or a measured HTB solve-rate improvement. Run the test suite and benchmark it on your own authorized lab set before relying on it.
+Version 1.1.0 is a feature-complete first unified release with bounded CTF reconnaissance automation for the documented scope, not a claim of production certification or a measured HTB solve-rate improvement. Run the test suite and benchmark it on your own authorized lab set before relying on it.
 
 ## Requirements
 
@@ -125,6 +126,19 @@ After reviewing the output and evidence, update the task status manually. NIGHTH
 
 For Docker, use --runner docker. Every run still requires a matching local scope entry, an in-progress approval-required task and --approve.
 
+## Bounded autonomous CTF reconnaissance
+
+For an explicitly assigned HTB/CTF target, NIGHTHAWK can run its bounded reconnaissance workflow without a separate approval prompt for every built-in discovery profile. This one command requires explicit confirmation for the case and re-checks scope before each action.
+
+~~~bash
+nighthawk autopilot --case runs/forest --scope config/scope.yaml \
+  --runner ssh --ssh-host kali-lab --confirm-authorized-ctf
+~~~
+
+The autopilot runs Nmap TCP connect discovery, then conditionally performs anonymous SMB listing, LDAP RootDSE and HTTP header/WhatWeb checks on at most three common web ports of the same host. It updates evidence and tasks and returns the next ready task for Claude to analyze.
+
+It does not exploit vulnerabilities, use arbitrary shell commands, attack other hosts, perform password attacks or escalate privileges. Interrupted runs are not automatically restarted; inspect the task and evidence state first. See docs/AUTOPILOT.md.
+
 ## Store observations and evidence
 
 ~~~bash
@@ -154,6 +168,7 @@ Use the same authorized/retired machine set, rules, model, hints and starting co
 
 Open Claude Code at the repository root:
 - /nighthawk — primary coordinator
+- /autopilot — bounded autonomous CTF reconnaissance
 - /htb — HTB workflow
 - /recon — reconnaissance planning
 - /kali — Kali runner configuration

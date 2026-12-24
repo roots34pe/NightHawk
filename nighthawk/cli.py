@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from nighthawk import __version__
+from nighthawk.autopilot import AutopilotError, run_ctf_autopilot
 from nighthawk.benchmark import BenchmarkError, record_result, summarize
 from nighthawk.engine import (
     WorkspaceError,
@@ -150,6 +151,17 @@ def main() -> int:
     run_parser.add_argument("--timeout", type=int, default=300)
     run_parser.add_argument("--approve", action="store_true", help="Explicitly approve this one invocation")
     run_parser.add_argument("--refresh", action="store_true", help="Allow repeating a previously registered action")
+    run_parser.add_argument("--target-override", help="Same-host URL/port override for web profiles")
+
+    autopilot_parser = commands.add_parser("autopilot", help="Run bounded autonomous CTF reconnaissance")
+    autopilot_parser.add_argument("--case", required=True)
+    autopilot_parser.add_argument("--scope", default="config/scope.yaml")
+    autopilot_parser.add_argument("--runner", choices=["ssh", "docker"], default="ssh")
+    autopilot_parser.add_argument("--ssh-host")
+    autopilot_parser.add_argument("--docker-image", default="nighthawk-kali:local")
+    autopilot_parser.add_argument("--timeout", type=int, default=300)
+    autopilot_parser.add_argument("--max-web-ports", type=int, default=3)
+    autopilot_parser.add_argument("--confirm-authorized-ctf", action="store_true", help="Confirm this is your assigned HTB/CTF target and authorize the bounded built-in recon workflow")
 
     summary_parser = commands.add_parser("summary", help="Print compact context summary")
     summary_parser.add_argument("--case", required=True)
@@ -245,7 +257,7 @@ def main() -> int:
         if args.command == "run":
             result = execute_profile(
                 args.case, args.scope, args.profile, args.runner, args.task_id, args.approve,
-                args.ssh_host, args.docker_image, args.timeout, args.refresh,
+                args.ssh_host, args.docker_image, args.timeout, args.refresh, args.target_override,
             )
             compact = {key: value for key, value in result.items() if key != "output"}
             if args.profile == "nmap-top1000":
@@ -260,6 +272,18 @@ def main() -> int:
                 compact["output_preview"] = str(result["output"])[:4000]
             _print_json(compact)
             return 0 if result["exit_code"] == 0 else 4
+        if args.command == "autopilot":
+            _print_json(run_ctf_autopilot(
+                case_dir=args.case,
+                scope_path=args.scope,
+                runner=args.runner,
+                ssh_host=args.ssh_host,
+                docker_image=args.docker_image,
+                timeout_seconds=args.timeout,
+                max_web_ports=args.max_web_ports,
+                confirm_authorized_ctf=args.confirm_authorized_ctf,
+            ))
+            return 0
         if args.command == "summary":
             _print_json(compact_summary(args.case))
             return 0
@@ -282,7 +306,7 @@ def main() -> int:
         if args.command == "benchmark-summary":
             _print_json(summarize(args.file))
             return 0
-    except (WorkspaceError, ScopeError, ExecutionError, ParseError, BenchmarkError, OSError) as exc:
+    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, ParseError, BenchmarkError, OSError) as exc:
         print(f"NIGHTHAWK error: {exc}", file=sys.stderr)
         return 2
     return 1

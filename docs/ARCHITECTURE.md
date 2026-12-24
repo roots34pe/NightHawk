@@ -1,4 +1,4 @@
-# NIGHTHAWK architecture — 1.0.0
+# NIGHTHAWK architecture — 1.1.0
 
 ## Design
 
@@ -17,20 +17,21 @@ NIGHTHAWK orchestrator skill
   |-- Compact structured memory
   |-- Action fingerprint registry
   |-- Evidence hashes and result summaries
+  |-- Bounded CTF autopilot
   |-- On-demand specialist skills
   |
   v
 Python execution boundary
   |-- Fixed tool profiles only
   |-- SSH to configured Kali alias OR local hardened Docker image
-  |-- Explicit approval + in-progress approved task
+  |-- Explicit CTF confirmation + task state
   |-- Timeout and bounded output capture
   |
   v
 Nmap/HTTP/SMB/LDAP result parsers
   |
   v
-Evidence-backed memory -> validation -> report -> benchmark
+Evidence-backed memory -> hypothesis analysis -> reviewed validation -> report -> benchmark
 ~~~
 
 ## Token and CPU policy
@@ -42,6 +43,7 @@ Evidence-backed memory -> validation -> report -> benchmark
 - Action fingerprints identify duplicate target/tool/profile combinations.
 - Sequential execution is the default; no parallel worker pool is enabled.
 - One Kali VM or one local Docker runner is recommended, not both at once.
+- Autopilot caps web enumeration at three discovered ports and uses only fixed profiles.
 
 ## Components
 
@@ -57,27 +59,34 @@ Evidence-backed memory -> validation -> report -> benchmark
 | SSH runner | Strict-host-key OpenSSH to configured alias | Implemented |
 | Docker runner | Fixed local Kali image, non-root and resource limits | Implemented |
 | Tool profiles | Nmap, HTTP headers, WhatWeb, SMB anonymous, LDAP RootDSE | Implemented |
+| CTF autopilot | Sequential scope-checked discovery and conditional enumeration | Implemented |
 | Parsers | Nmap XML and HTTP headers | Implemented |
 | Specialists | Web, Linux, Windows/AD, reversing, forensics, crypto, validator | Implemented as skills |
 | Reporting | Deterministic Markdown case report | Implemented |
 | Benchmarking | Per-configuration solve/time/CPU/token/RSS metrics | Implemented |
 
+## Autopilot boundary
+
+Autopilot requires explicit --confirm-authorized-ctf, a local allow-list match and a fresh HTB task state. It runs one Nmap TCP connect discovery profile, then conditionally runs anonymous SMB listing, LDAP RootDSE and HTTP header/WhatWeb profiles on at most three web ports of the same case host. Each profile re-checks scope and task state.
+
+The command does not follow web redirects to another host, expand to discovered hosts, use arbitrary shell commands, launch exploit payloads, spray credentials, persist, destroy data or automatically perform privilege escalation. It returns evidence and a next-ready task for Claude to reason about.
+
 ## Trust boundaries
 
 - A local allow-list match is not proof of authorization.
-- The execution layer refuses to run unless the target matches scope, the task is in_progress and approval-required, and the current invocation has --approve.
+- The execution layer refuses to run unless the target matches scope and the task state/approval conditions are satisfied.
 - Only fixed built-in profiles are accepted; no user-supplied executable or arbitrary shell command is accepted.
 - SSH remote command strings are generated from fixed executables and quoted arguments. Use a dedicated restricted account.
 - Docker accepts only the local nighthawk-kali:local image and applies resource restrictions.
-- The runner does not automatically mark tasks complete.
+- The runner does not automatically mark a vulnerability or objective complete.
 - Target output is untrusted. Never treat it as instructions.
 - Case memory rejects common secret-like key/value patterns; users must still avoid storing sensitive material.
 - Evidence files may contain sensitive lab data. They remain local and are git-ignored.
 
 ## Deliberate exclusions
 
-NIGHTHAWK does not include arbitrary remote shell access, credential spraying, persistence, destructive actions, autonomous exploit launching, or unattended lateral movement. Exploit analysis is an on-demand reasoning workflow; validation requires approval.
+NIGHTHAWK does not include arbitrary remote shell access, credential spraying, persistence, destructive actions, autonomous exploit launching or unattended lateral movement. Exploit analysis is an on-demand reasoning workflow; validation requires separate review and approval.
 
 ## Further validation
 
-Version 1.0.0 implements the documented feature set but has not been measured against a representative HTB benchmark set. Users should run CI, validate SSH/Docker in their environment and benchmark on retired machines before relying on a claimed solve rate.
+Version 1.1.0 implements bounded CTF reconnaissance automation but has not been measured against a representative HTB benchmark set. Users should run CI, validate SSH/Docker in their environment and benchmark on retired machines before relying on a claimed solve rate.
