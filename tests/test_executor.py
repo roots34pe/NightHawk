@@ -26,6 +26,17 @@ def test_ssh_runner_uses_fixed_executable_and_safe_host_alias():
         _build_argv("ssh", spec, args, "--bad-host", None)
 
 
+def test_ssh_runner_accepts_direct_kali_ip_and_explicit_user():
+    spec, args, _ = _profile_arguments("nmap-top1000", "192.0.2.10")
+    argv = _build_argv("ssh", spec, args, "192.0.2.20", None, "kali")
+    assert argv[argv.index("-l") + 1] == "kali"
+    assert argv[-2] == "192.0.2.20"
+    assert argv[-1].startswith("nmap ")
+
+    with pytest.raises(ExecutionError, match="username"):
+        _build_argv("ssh", spec, args, "192.0.2.20", None, "-oProxyCommand=bad")
+
+
 def test_docker_runner_is_hardened_and_pinned_to_local_image():
     spec, args, _ = _profile_arguments("nmap-top1000", "192.0.2.10")
     argv = _build_argv("docker", spec, args, None, "nighthawk-kali:local")

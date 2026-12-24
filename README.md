@@ -33,7 +33,7 @@ NIGHTHAWK combines selected architecture patterns from CTF and penetration-testi
 - The SSH adapter uses a remote login shell to invoke only fixed built-in profiles. Use a dedicated restricted Kali account.
 - Docker host networking is Linux-oriented. For Windows hosts, SSH to a Kali VM is the recommended runner.
 
-Version 1.1.0 is a feature-complete first unified release with bounded CTF reconnaissance automation for the documented scope, not a claim of production certification or a measured HTB solve-rate improvement. Run the test suite and benchmark it on your own authorized lab set before relying on it.
+Version 1.3.0 adds a compact two-IP launcher for the existing bounded reconnaissance workflow. It is not an autonomous exploit-to-root solver and does not retrieve user.txt or root.txt.
 
 ## Requirements
 
@@ -55,6 +55,26 @@ python -m pip install -e ".[dev]"
 nighthawk --version
 nighthawk doctor
 ~~~
+
+## One-command Kali quickstart
+
+After key-based SSH access to Kali is configured and the Kali host key is already in known_hosts, run:
+
+~~~bash
+nighthawk 192.0.2.20 198.51.100.23
+~~~
+
+The first IP is the Kali IPv4 address; the second is the one HTB target IPv4 address. The shorthand uses SSH username `kali` by default. It creates a new case, writes a one-target local scope file inside that case, builds the HTB task plan, runs the existing Nmap/conditional SMB/LDAP/web reconnaissance workflow on Kali, and writes `report.md`.
+
+The same operation is available with named arguments:
+
+~~~bash
+nighthawk quickstart --kali-ip 192.0.2.20 --target 198.51.100.23 --ssh-user kali
+~~~
+
+Prerequisites: the local machine must have OpenSSH; Kali must accept key-based SSH for the selected user; the Kali host key must already be trusted; and Kali must have Nmap, curl, WhatWeb, smbclient and ldapsearch as needed. The quickstart fails closed on SSH errors and preserves the generated case/report for diagnosis.
+
+**Scope of this command:** it automates the currently implemented reconnaissance and read-only enumeration. It does not launch exploits, obtain a shell, perform privilege escalation, or retrieve user.txt/root.txt.
 
 ## Configure target scope
 

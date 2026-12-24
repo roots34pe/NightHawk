@@ -53,6 +53,7 @@ def _run(
     docker_image: str | None,
     timeout_seconds: int,
     target_override: str | None = None,
+    ssh_user: str | None = None,
 ) -> dict[str, object]:
     try:
         result = execute_profile(
@@ -67,6 +68,7 @@ def _run(
             timeout_seconds=timeout_seconds,
             refresh=False,
             target_override=target_override,
+            ssh_user=ssh_user,
         )
     except (ExecutionError, WorkspaceError, ScopeError) as exc:
         raise AutopilotError(f"{profile} failed in phase {task['phase']}: {exc}") from exc
@@ -87,6 +89,7 @@ def run_ctf_autopilot(
     timeout_seconds: int = 300,
     max_web_ports: int = 3,
     confirm_authorized_ctf: bool = False,
+    ssh_user: str | None = None,
 ) -> dict[str, Any]:
     if not confirm_authorized_ctf:
         raise AutopilotError(
@@ -138,7 +141,7 @@ def run_ctf_autopilot(
     _start_task(case_dir, discovery_task)
     nmap_result = _run(
         case_dir, scope_path, discovery_task, "nmap-top1000", runner,
-        ssh_host, docker_image, timeout_seconds,
+        ssh_host, docker_image, timeout_seconds, ssh_user=ssh_user,
     )
     try:
         parsed = parse_nmap_xml(str(nmap_result["output"]))
@@ -188,7 +191,7 @@ def run_ctf_autopilot(
     for profile in enumeration_profiles:
         result = _run(
             case_dir, scope_path, enumeration_task, profile, runner,
-            ssh_host, docker_image, timeout_seconds,
+            ssh_host, docker_image, timeout_seconds, ssh_user=ssh_user,
         )
         add_memory(
             case_dir,
@@ -227,6 +230,7 @@ def run_ctf_autopilot(
                     case_dir, scope_path, web_task, profile, runner,
                     ssh_host, docker_image, timeout_seconds,
                     target_override=url,
+                    ssh_user=ssh_user,
                 )
                 add_memory(
                     case_dir,

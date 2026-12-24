@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import ipaddress
 import platform
 import shutil
 import sys
@@ -35,6 +36,7 @@ from nighthawk.engine import (
 from nighthawk.executor import ExecutionError, PROFILES, execute_profile
 from nighthawk.parsers import ParseError, parse_http_headers, parse_nmap_xml
 from nighthawk.report import write_report
+from nighthawk.quickstart import QuickstartError, run_quickstart
 from nighthawk.scope import ScopeError, is_in_scope, load_scope
 
 KALI_TOOLS = ("nmap", "curl", "ffuf", "gobuster", "feroxbuster", "whatweb", "smbclient", "ldapsearch")
@@ -83,6 +85,22 @@ def _parameters(items: list[str]) -> dict[str, str]:
 
 
 def main() -> int:
+    # Two bare IPv4 arguments are the concise Kali/target quickstart form.
+    raw_args = sys.argv[1:]
+    if len(raw_args) == 2:
+        try:
+            ipaddress.IPv4Address(raw_args[0])
+            ipaddress.IPv4Address(raw_args[1])
+        except ipaddress.AddressValueError:
+            pass
+        else:
+            try:
+                _print_json(run_quickstart(raw_args[0], raw_args[1]))
+                return 0
+            except (QuickstartError, WorkspaceError, OSError) as exc:
+                print(f"NIGHTHAWK quickstart error: {exc}", file=sys.stderr)
+                return 2
+
     parser = argparse.ArgumentParser(prog="nighthawk")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -155,6 +173,7 @@ def main() -> int:
     run_parser.add_argument("--profile", choices=sorted(PROFILES), required=True)
     run_parser.add_argument("--runner", choices=["ssh", "docker"], default="ssh")
     run_parser.add_argument("--ssh-host")
+    run_parser.add_argument("--ssh-user", help="Remote SSH username; defaults to the SSH config user")
     run_parser.add_argument("--docker-image", default="nighthawk-kali:local")
     run_parser.add_argument("--timeout", type=int, default=300)
     run_parser.add_argument("--approve", action="store_true", help="Explicitly approve this one invocation")
@@ -166,6 +185,7 @@ def main() -> int:
     autopilot_parser.add_argument("--scope", default="config/scope.yaml")
     autopilot_parser.add_argument("--runner", choices=["ssh", "docker"], default="ssh")
     autopilot_parser.add_argument("--ssh-host")
+    autopilot_parser.add_argument("--ssh-user", help="Remote SSH username; defaults to the SSH config user")
     autopilot_parser.add_argument("--docker-image", default="nighthawk-kali:local")
     autopilot_parser.add_argument("--timeout", type=int, default=300)
     autopilot_parser.add_argument("--max-web-ports", type=int, default=3)
@@ -199,6 +219,14 @@ def main() -> int:
     candidate_result.add_argument("--candidate-id", required=True)
     candidate_result.add_argument("--outcome", choices=["failed", "inconclusive", "validated"], required=True)
     candidate_result.add_argument("--reason", required=True)
+
+    quickstart_parser = commands.add_parser(
+        "quickstart", help="Create a fresh case and run the current Kali reconnaissance workflow"
+    )
+    quickstart_parser.add_argument("--kali-ip", required=True)
+    quickstart_parser.add_argument("--target", required=True)
+    quickstart_parser.add_argument("--ssh-user", default="kali")
+    quickstart_parser.add_argument("--timeout", type=int, default=300)
 
     summary_parser = commands.add_parser("summary", help="Print compact context summary")
     summary_parser.add_argument("--case", required=True)
@@ -295,6 +323,7 @@ def main() -> int:
             result = execute_profile(
                 args.case, args.scope, args.profile, args.runner, args.task_id, args.approve,
                 args.ssh_host, args.docker_image, args.timeout, args.refresh, args.target_override,
+                args.ssh_user,
             )
             compact = {key: value for key, value in result.items() if key != "output"}
             if args.profile == "nmap-top1000":
@@ -319,6 +348,7 @@ def main() -> int:
                 timeout_seconds=args.timeout,
                 max_web_ports=args.max_web_ports,
                 confirm_authorized_ctf=args.confirm_authorized_ctf,
+                ssh_user=args.ssh_user,
             ))
             return 0
         if args.command == "candidate-add":
@@ -345,6 +375,11 @@ def main() -> int:
                 args.case, args.candidate_id, args.outcome, args.reason
             ))
             return 0
+        if args.command == "quickstart":
+            _print_json(run_quickstart(
+                args.kali_ip, args.target, ssh_user=args.ssh_user, timeout_seconds=args.timeout
+            ))
+            return 0
         if args.command == "summary":
             _print_json(compact_summary(args.case))
             return 0
@@ -367,7 +402,7 @@ def main() -> int:
         if args.command == "benchmark-summary":
             _print_json(summarize(args.file))
             return 0
-    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, ParseError, BenchmarkError, OSError) as exc:
+    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, QuickstartError, ParseError, BenchmarkError, OSError) as exc:
         print(f"NIGHTHAWK error: {exc}", file=sys.stderr)
         return 2
     return 1

@@ -55,6 +55,7 @@ PROFILES = {
 }
 HOST_RE = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$")
 SSH_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+SSH_USER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,31}$")
 OUTPUT_LIMIT = 1024 * 1024
 
 
@@ -120,20 +121,26 @@ def _build_argv(
     arguments: list[str],
     ssh_host: str | None,
     docker_image: str | None,
+    ssh_user: str | None = None,
 ) -> list[str]:
     if runner == "ssh":
         if not ssh_host or not SSH_ALIAS_RE.fullmatch(ssh_host):
             raise ExecutionError("SSH runner requires a safe SSH config alias via --ssh-host.")
+        if ssh_user is not None and not SSH_USER_RE.fullmatch(ssh_user):
+            raise ExecutionError("SSH username must be a simple account name.")
         remote_command = shlex.join([profile.executable, *arguments])
-        return [
+        argv = [
             "ssh", "-T",
             "-o", "BatchMode=yes",
             "-o", "StrictHostKeyChecking=yes",
             "-o", "ConnectTimeout=10",
             "-o", "ServerAliveInterval=15",
             "-o", "ServerAliveCountMax=2",
-            ssh_host, remote_command,
         ]
+        if ssh_user is not None:
+            argv.extend(["-l", ssh_user])
+        argv.extend([ssh_host, remote_command])
+        return argv
 
     if runner == "docker":
         image = docker_image or "nighthawk-kali:local"
@@ -181,6 +188,7 @@ def execute_profile(
     timeout_seconds: int = 300,
     refresh: bool = False,
     target_override: str | None = None,
+    ssh_user: str | None = None,
 ) -> dict[str, object]:
     if not approved:
         raise ExecutionError("Execution is disabled unless --approve is supplied for this invocation.")
@@ -211,11 +219,12 @@ def execute_profile(
     if not is_in_scope(scope_target, entries):
         raise ExecutionError(f"Target is not present in the local scope allow-list: {scope_target}")
 
-    argv = _build_argv(runner, spec, arguments, ssh_host, docker_image)
+    argv = _build_argv(runner, spec, arguments, ssh_host, docker_image, ssh_user)
     fingerprint_parameters = {
         "profile": profile,
         "runner": runner,
         "ssh_host": ssh_host or "",
+        "ssh_user": ssh_user or "",
         "docker_image": docker_image or "",
         "timeout": str(timeout_seconds),
         "profile_version": "1",
