@@ -2,72 +2,110 @@
 
 **Claude Code-first, scope-controlled CTF and authorized security-testing workspace.**
 
-NIGHTHAWK is an original orchestration layer for HTB, TryHackMe, and explicitly authorized labs. Claude Code provides the reasoning interface; Kali Linux provides the tool environment. The initial release prioritizes scope validation, environment checks, reproducible notes, and skill workflows before autonomous execution.
+NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It is not a wholesale code merge: upstream projects remain separately licensed, and third-party code/content is not bundled until audited.
 
-## Status — 0.1.0 foundation
+## Version 0.2.0 — unified intelligence foundation
 
-Implemented:
-- Claude Code project skills for HTB workflow, reconnaissance planning, and Kali operations.
-- Python CLI for environment checks and target-scope validation.
-- Explicit scope file; targets must match an entry.
-- Upstream integration and license register.
+### Implemented
+- One Claude Code orchestrator skill; specialist skills are loaded only when needed.
+- Scope-gated local case initialization.
+- Idempotent HTB task graph with dependency tracking.
+- Structured memory for facts, hypotheses, findings and assumptions.
+- Action fingerprint registry to identify duplicate planned operations.
+- Evidence registry with SHA-256 and file-size metadata.
+- Compact context summary for session handoff.
+- Python CLI and unit tests.
 
-Not implemented yet: SSH/Docker command execution, exploit automation, credential handling, AD automation, autonomous agent spawning, HTB API integration, or VPN configuration.
+### Not implemented yet
+- Kali SSH/Docker command execution.
+- Automatic scanning, exploitation, credential handling or agent spawning.
+- Automatic parser ingestion from Nmap/Burp/Metasploit.
+- HTB API or VPN integration.
 
 ## Requirements
 
-- Claude Code
 - Python 3.11+
-- Kali Linux (VM or dedicated host) for security tooling
-- Git
+- Claude Code
+- Kali Linux VM or dedicated host for security tooling
 
-## Quick start
+## Install
 
-```bash
+~~~bash
 python -m venv .venv
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 # Linux/macOS:
 source .venv/bin/activate
-
 python -m pip install -e ".[dev]"
+~~~
+
+## Configure scope
+
+Copy config/scope.example.yaml to config/scope.yaml. Add only exact IPs, CIDRs or hostnames assigned to your current authorized lab target. The local scope file is git-ignored.
+
+~~~bash
 nighthawk doctor
-```
-
-Copy `config/scope.example.yaml` to `config/scope.yaml` and add only exact lab IPs, CIDRs, or hostnames assigned to your current authorized target. The local `scope.yaml` is git-ignored.
-
-```bash
 nighthawk scope-check --target 10.10.11.23 --scope config/scope.yaml
-```
+~~~
 
-A successful scope check confirms only a local allow-list match. It does not establish authorization; independently confirm platform/lab rules and current target assignment.
+A local allow-list match is not proof of authorization.
 
-## Claude Code workflow
+## Start an HTB case
 
-Open Claude Code from the repository root:
-1. `/htb` — establish target, objective, scope, and evidence directory.
-2. `/recon` — plan a staged reconnaissance pass.
-3. `/kali` — inspect Kali connectivity and available tools; commands remain user-executed in this release.
+~~~bash
+nighthawk case-init --id forest --target 10.10.11.23 --scope config/scope.yaml
+nighthawk plan --case runs/forest --profile htb-basic
+nighthawk summary --case runs/forest
+nighthawk task-list --case runs/forest
+~~~
 
-## Safety model
+Advance a task after completing its prerequisites:
 
-- Default deny: targets must match the explicit local scope file.
-- No shell interpolation or hidden background execution.
-- No automatic exploitation, persistence, destructive actions, or credential spraying.
-- Human review is required before active scans and high-impact actions.
-- Use only HTB/CTF/lab targets or systems for which you have explicit authorization.
-- Keep VPN credentials, tokens, private keys, and real engagement data out of Git.
+~~~bash
+nighthawk task-update --case runs/forest --task-id T001 --status completed --summary "Current machine assignment and scope confirmed."
+~~~
 
-## Repository layout
+Add compact memory:
 
-```text
-.claude/skills/       Claude Code workflows
-config/               Example scope configuration
-docs/                 Architecture, integration audit, license review
-nighthawk/            Python CLI and validation logic
-tests/                Unit tests
-```
+~~~bash
+nighthawk memory-add --case runs/forest --kind fact --confidence high --source "nmap XML E001" --text "TCP 80 is open and serves an HTTP application."
+~~~
 
-## Licensing
+Register an action fingerprint (this does not execute anything):
 
-NIGHTHAWK is private and currently has no public redistribution license. Copyright in original NIGHTHAWK material is reserved unless a separate license is added. Third-party integrations remain subject to their respective upstream licenses; see `docs/UPSTREAM_LICENSES.md` and `NOTICE`.
+~~~bash
+nighthawk action-register --case runs/forest --tool nmap --purpose "Initial service discovery" --parameter ports=top-1000 --parameter mode=tcp
+~~~
+
+Store evidence files under runs/forest/evidence, then register them:
+
+~~~bash
+nighthawk evidence-add --case runs/forest --file scan.xml --label "Nmap XML scan"
+~~~
+
+## Claude Code
+
+Open Claude Code at the repository root and use:
+- /nighthawk — primary workflow coordinator
+- /htb — HTB case setup
+- /recon — reconnaissance planning
+- /kali — Kali environment checks
+
+The orchestrator uses local task and memory state rather than spawning separate AI agents for routine steps.
+
+## Efficiency strategy
+
+- One primary Claude context.
+- On-demand specialist skills.
+- Python for deterministic bookkeeping and validation.
+- Compact structured memory rather than raw log repetition.
+- Fingerprint-based duplicate action detection.
+- One Kali execution environment, initially operated manually.
+
+## Safety
+
+Only use assigned HTB/CTF targets or systems with explicit authorization. Review active scans and high-impact operations. No persistence, destructive actions, data exfiltration or credential spraying. Do not store credentials or secrets in case memory. In 0.2, all Kali commands remain user-executed; the CLI does not run scans or shell commands.
+
+## Design and licensing
+
+See docs/ARCHITECTURE.md, docs/OPERATIONAL_MODEL.md, docs/UPSTREAM_AUDIT.md and docs/UPSTREAM_LICENSES.md. NIGHTHAWK remains private and has no public redistribution license. Upstream components keep their own licenses.
