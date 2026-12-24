@@ -4,7 +4,7 @@
 
 NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic Python intelligence layer, and one controlled Kali runner.
 
-## Version 1.1.0 — unified framework with CTF autopilot
+## Version 1.2.0 — unified framework with CTF autopilot and candidate triage
 
 ### Included
 
@@ -21,6 +21,7 @@ NIGHTHAWK combines selected architecture patterns from CTF and penetration-testi
 - Measured benchmark recorder with per-configuration solve-rate, duration, CPU, token and RSS summaries.
 - Python 3.11/3.12 GitHub Actions test workflow.
 - Bounded CTF autopilot for single-target Nmap discovery and conditional SMB, LDAP and web enumeration.
+- Evidence-backed candidate triage with version-match ranking, authentication preference, failure demotion, evidence-change-aware reconsideration and three-strike quarantine.
 
 ### Deliberate limitations
 
@@ -190,3 +191,26 @@ Only load the specialist skill needed for the current task. Routine work stays i
 ## Upstream integration and licensing
 
 NIGHTHAWK adopts selected design patterns and builds original integration code. It does not bundle the six upstream projects wholesale. See docs/INTEGRATION_MATRIX.md, docs/UPSTREAM_AUDIT.md and docs/UPSTREAM_LICENSES.md. There is currently no root LICENSE file. Do not assume permission to reuse, modify, or redistribute NIGHTHAWK's original code. Third-party works remain under their own licenses.
+
+ 
+## Evidence-backed candidate triage
+
+Register hypotheses only after they have supporting case evidence and/or memory facts. Candidates are ranked by version match, authentication requirement and prior failed validations. A failed candidate is not eligible again against the same evidence basis; new referenced evidence/facts are required. Three failed validations quarantine the candidate. When no candidate remains eligible, NIGHTHAWK creates a new approval-required deeper-enumeration task.
+
+~~~bash
+nighthawk candidate-add --case runs/forest --key nginx-cve-hypothesis \
+  --title 'Evidence-backed nginx version hypothesis' --service http \
+  --version-match exact --authentication none --evidence E001 --memory M001 \
+  --rationale 'Service fingerprint and version evidence support this hypothesis.'
+nighthawk candidate-list --case runs/forest
+nighthawk candidate-next --case runs/forest
+~~~
+
+After a reviewed validation, record the result. Add new evidence or facts before reconsidering a failed candidate:
+
+~~~bash
+nighthawk candidate-result --case runs/forest --candidate-id C001 \
+  --outcome failed --reason 'Observed behavior did not support the hypothesis.'
+nighthawk candidate-basis --case runs/forest --candidate-id C001 --evidence E002 --memory M002
+nighthawk candidate-next --case runs/forest
+~~~

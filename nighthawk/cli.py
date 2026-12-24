@@ -10,6 +10,14 @@ from pathlib import Path
 from nighthawk import __version__
 from nighthawk.autopilot import AutopilotError, run_ctf_autopilot
 from nighthawk.benchmark import BenchmarkError, record_result, summarize
+from nighthawk.candidates import (
+    CandidateError,
+    list_candidates,
+    next_candidate,
+    record_candidate_result,
+    register_candidate,
+    update_candidate_basis,
+)
 from nighthawk.engine import (
     WorkspaceError,
     add_evidence,
@@ -163,6 +171,35 @@ def main() -> int:
     autopilot_parser.add_argument("--max-web-ports", type=int, default=3)
     autopilot_parser.add_argument("--confirm-authorized-ctf", action="store_true", help="Confirm this is your assigned HTB/CTF target and authorize the bounded built-in recon workflow")
 
+    candidate_add = commands.add_parser("candidate-add", help="Register an evidence-backed validation candidate")
+    candidate_add.add_argument("--case", required=True)
+    candidate_add.add_argument("--key", required=True)
+    candidate_add.add_argument("--title", required=True)
+    candidate_add.add_argument("--service", required=True)
+    candidate_add.add_argument("--version-match", choices=["exact", "close", "unknown"], required=True)
+    candidate_add.add_argument("--authentication", choices=["none", "required", "unknown"], required=True)
+    candidate_add.add_argument("--evidence", action="append", default=[])
+    candidate_add.add_argument("--memory", action="append", default=[])
+    candidate_add.add_argument("--rationale", default="")
+
+    candidate_list = commands.add_parser("candidate-list", help="List candidates by evidence-backed priority")
+    candidate_list.add_argument("--case", required=True)
+
+    candidate_next = commands.add_parser("candidate-next", help="Select the next eligible candidate or request deeper enumeration")
+    candidate_next.add_argument("--case", required=True)
+
+    candidate_basis = commands.add_parser("candidate-basis", help="Add new evidence/facts to a candidate validation basis")
+    candidate_basis.add_argument("--case", required=True)
+    candidate_basis.add_argument("--candidate-id", required=True)
+    candidate_basis.add_argument("--evidence", action="append", default=[])
+    candidate_basis.add_argument("--memory", action="append", default=[])
+
+    candidate_result = commands.add_parser("candidate-result", help="Record a reviewed candidate validation outcome")
+    candidate_result.add_argument("--case", required=True)
+    candidate_result.add_argument("--candidate-id", required=True)
+    candidate_result.add_argument("--outcome", choices=["failed", "inconclusive", "validated"], required=True)
+    candidate_result.add_argument("--reason", required=True)
+
     summary_parser = commands.add_parser("summary", help="Print compact context summary")
     summary_parser.add_argument("--case", required=True)
 
@@ -284,6 +321,30 @@ def main() -> int:
                 confirm_authorized_ctf=args.confirm_authorized_ctf,
             ))
             return 0
+        if args.command == "candidate-add":
+            item, created = register_candidate(
+                args.case, args.key, args.title, args.service, args.version_match,
+                args.authentication, args.evidence, args.memory, args.rationale,
+            )
+            print(("Registered" if created else "Already exists") + f" candidate {item['id']}")
+            _print_json(item)
+            return 0
+        if args.command == "candidate-list":
+            _print_json(list_candidates(args.case))
+            return 0
+        if args.command == "candidate-next":
+            _print_json(next_candidate(args.case))
+            return 0
+        if args.command == "candidate-basis":
+            _print_json(update_candidate_basis(
+                args.case, args.candidate_id, args.evidence, args.memory
+            ))
+            return 0
+        if args.command == "candidate-result":
+            _print_json(record_candidate_result(
+                args.case, args.candidate_id, args.outcome, args.reason
+            ))
+            return 0
         if args.command == "summary":
             _print_json(compact_summary(args.case))
             return 0
@@ -306,7 +367,7 @@ def main() -> int:
         if args.command == "benchmark-summary":
             _print_json(summarize(args.file))
             return 0
-    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, ParseError, BenchmarkError, OSError) as exc:
+    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, ParseError, BenchmarkError, OSError) as exc:
         print(f"NIGHTHAWK error: {exc}", file=sys.stderr)
         return 2
     return 1

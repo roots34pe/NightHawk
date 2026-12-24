@@ -37,7 +37,28 @@ def build_report(case_dir: str | Path) -> str:
                 f"(source: {item['source']}; evidence: {evidence})"
             )
         lines.append("")
-    lines.extend(["## Action history", ""])
+    candidates = data.get("candidates", [])
+    lines.extend(["", "## Candidate triage", ""])
+    if not candidates:
+        lines.append("No candidates registered.")
+    else:
+        lines.extend([
+            "| ID | Title | Service | Version match | Authentication | Status | Failures |",
+            "|---|---|---|---|---|---|---:|",
+        ])
+        for candidate in candidates:
+            title = candidate["title"].replace("|", "\\|")
+            lines.append(
+                f"| {candidate['id']} | {title} | {candidate['service']} | "
+                f"{candidate['match_quality']} | {candidate['authentication']} | "
+                f"{candidate['status']} | {candidate['failures']} |"
+            )
+            for attempt in candidate.get("attempts", []):
+                reason = attempt["reason"].replace("|", "\\|")
+                lines.append(
+                    f"  - {attempt['recorded_at']}: {attempt['outcome']} — {reason}"
+                )
+    lines.extend(["", "## Action history", ""])
     for action in data["actions"]:
         lines.append(
             f"- {action['id']}: {action['tool']} — {action['status']} "

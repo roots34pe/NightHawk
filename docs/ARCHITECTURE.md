@@ -1,4 +1,4 @@
-# NIGHTHAWK architecture — 1.1.0
+# NIGHTHAWK architecture — 1.2.0
 
 ## Design
 
@@ -60,10 +60,17 @@ Evidence-backed memory -> hypothesis analysis -> reviewed validation -> report -
 | Docker runner | Fixed local Kali image, non-root and resource limits | Implemented |
 | Tool profiles | Nmap, HTTP headers, WhatWeb, SMB anonymous, LDAP RootDSE | Implemented |
 | CTF autopilot | Sequential scope-checked discovery and conditional enumeration | Implemented |
+| Candidate triage | Evidence references, ranking, retry gating and quarantine | Implemented; does not execute candidates |
 | Parsers | Nmap XML and HTTP headers | Implemented |
 | Specialists | Web, Linux, Windows/AD, reversing, forensics, crypto, validator | Implemented as skills |
 | Reporting | Deterministic Markdown case report | Implemented |
 | Benchmarking | Per-configuration solve/time/CPU/token/RSS metrics | Implemented |
+
+## Candidate triage
+
+Candidate records live alongside the existing case state. Each candidate stores version-match quality, authentication requirements, evidence IDs, memory IDs, attempt outcomes and a failure count. Priority is deterministic: exact version match, then close, then unknown; within a version class unauthenticated candidates rank ahead of unknown/credentialed candidates; failures reduce priority. A failed or inconclusive candidate is ineligible while its referenced evidence/fact fingerprint remains unchanged. Three failed validations quarantine it. When the eligible queue is empty, the triage command creates an approval-required deeper-enumeration task.
+
+Candidate triage records hypotheses and reviewed outcomes. It does not execute exploit payloads or launch remote sessions.
 
 ## Autopilot boundary
 
