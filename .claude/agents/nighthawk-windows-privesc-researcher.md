@@ -1,6 +1,6 @@
 ---
 name: nighthawk-windows-privesc-researcher
-description: Analyzes NIGHTHAWK read-only Windows host-audit evidence and researches local privilege or identity misconfiguration hypotheses without executing them.
+description: Analyzes NIGHTHAWK read-only Windows host-audit evidence for local privilege and identity misconfiguration. Use proactively when Windows host-audit evidence exists.
 tools: Read, Grep, Glob, WebSearch, WebFetch
 model: inherit
 maxTurns: 14
