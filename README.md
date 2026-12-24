@@ -67,6 +67,32 @@ nighthawk --version
 nighthawk doctor
 ~~~
 
+## Install NIGHTHAWK with APT
+
+For Kali Linux, Debian and Ubuntu, NIGHTHAWK can be installed as a native Debian package from the signed GitHub Pages APT repository.
+
+One-time repository setup:
+
+```bash
+sudo apt update
+sudo apt install -y curl gnupg
+curl -fsSL https://roots34pe.github.io/NightHawk/install.sh | sudo bash
+```
+
+Then install and run:
+
+```bash
+sudo apt install nighthawk
+nighthawk --version
+nighthawk doctor
+```
+
+Update later with `sudo apt update && sudo apt upgrade nighthawk`.
+
+**Maintainer setup:** before publishing the first version tag, configure the dedicated `APT_GPG_PRIVATE_KEY` and `APT_GPG_PASSPHRASE` GitHub Actions secrets, and enable GitHub Pages with GitHub Actions as the source. See [APT installation and publishing instructions](docs/INSTALL_APT.md). The release workflow signs the APT metadata; it does not use an unsigned or `trusted=yes` repository.
+
+The APT package installs the NIGHTHAWK Python CLI. Claude Code project agents and skills remain in the Git repository and are used from a NIGHTHAWK checkout.
+
 ## One-command Kali quickstart
 
 After key-based SSH access to Kali is configured and the Kali host key is already in known_hosts, run:
