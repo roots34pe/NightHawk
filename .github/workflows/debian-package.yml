@@ -133,14 +133,14 @@ jobs:
             -o APT::FTPArchive::Release::Description="NIGHTHAWK Debian package repository" \
             release "$PUBLIC_DIR/dists/stable" > "$PUBLIC_DIR/dists/stable/Release"
 
-          gpg --batch --yes --pinentry-mode loopback \
-            ${APT_GPG_PASSPHRASE:+--passphrase "$APT_GPG_PASSPHRASE"} \
-            --local-user "$FINGERPRINT" --clearsign \
+          GPG_SIGN_ARGS=(--batch --yes --pinentry-mode loopback --local-user "$FINGERPRINT")
+          if [[ -n "${APT_GPG_PASSPHRASE:-}" ]]; then
+            GPG_SIGN_ARGS+=(--passphrase "$APT_GPG_PASSPHRASE")
+          fi
+          gpg "${GPG_SIGN_ARGS[@]}" --clearsign \
             --output "$PUBLIC_DIR/dists/stable/InRelease" \
             "$PUBLIC_DIR/dists/stable/Release"
-          gpg --batch --yes --pinentry-mode loopback \
-            ${APT_GPG_PASSPHRASE:+--passphrase "$APT_GPG_PASSPHRASE"} \
-            --local-user "$FINGERPRINT" --armor --detach-sign \
+          gpg "${GPG_SIGN_ARGS[@]}" --armor --detach-sign \
             --output "$PUBLIC_DIR/dists/stable/Release.gpg" \
             "$PUBLIC_DIR/dists/stable/Release"
 
