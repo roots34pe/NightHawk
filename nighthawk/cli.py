@@ -5,7 +5,6 @@ import json
 import platform
 import shutil
 import sys
-from pathlib import Path
 
 from nighthawk import __version__
 from nighthawk.engine import (

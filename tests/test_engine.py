@@ -32,6 +32,7 @@ def test_dependencies_block_task_start(tmp_path: Path):
     tasks = add_htb_plan(case)
     with pytest.raises(WorkspaceError, match="Dependencies"):
         update_task(case, tasks[1]["id"], "in_progress")
+    update_task(case, tasks[0]["id"], "in_progress")
     update_task(case, tasks[0]["id"], "completed")
     assert update_task(case, tasks[1]["id"], "in_progress")["status"] == "in_progress"
 
@@ -95,3 +96,8 @@ def test_summary_is_compact_and_lists_ready_tasks(tmp_path: Path):
     summary = compact_summary(case)
     assert summary["tasks"]["total"] == 9
     assert summary["ready_tasks"][0]["phase"] == "scope"
+
+
+def test_case_id_rejects_path_traversal(tmp_path: Path):
+    with pytest.raises(WorkspaceError, match="Case ID"):
+        create_case("../outside", "10.10.11.23", tmp_path / "runs")
