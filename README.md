@@ -4,7 +4,7 @@
 
 NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic Python intelligence layer, and one controlled Kali runner.
 
-## Version 1.4.0 — reconnaissance, candidate triage and authenticated flag collection
+## Version 1.5.0 — read-only host audits and operator-controlled execution gates
 
 ### Included
 
@@ -33,7 +33,7 @@ NIGHTHAWK combines selected architecture patterns from CTF and penetration-testi
 - The SSH adapter uses a remote login shell to invoke only fixed built-in profiles. Use a dedicated restricted Kali account.
 - Docker host networking is Linux-oriented. For Windows hosts, SSH to a Kali VM is the recommended runner.
 
-Version 1.3.0 added a compact two-IP launcher for bounded reconnaissance. Version 1.4.0 adds authenticated SSH flag collection after target access has already been configured.
+Version 1.3.0 added a two-IP reconnaissance launcher; 1.4.0 added authenticated flag collection; 1.5.0 adds read-only Linux/Windows host audits and a human approval ledger for manual stages.
 
 ## Requirements
 
@@ -89,6 +89,31 @@ nighthawk flags --case runs/<case-id> --scope runs/<case-id>/scope.yaml \
 The target user must already be able to read its own `/home/<user>/user.txt`. The root read uses direct access by default; `--root-via-sudo` explicitly requests only `sudo -n cat -- /root/root.txt`, which succeeds only when passwordless sudo is already configured. Both SSH hops use key-based BatchMode authentication and strict host-key checking. The exact case target is checked against the supplied scope file.
 
 Flag values are printed to the terminal but are not saved into the case. Evidence stores only collection status and SHA-256 hashes. This helper does not establish shells, exploit services or automate privilege escalation; it requires authenticated SSH access to the target.
+
+## NIGHTHAWK 1.5: host audit and manual execution gates
+
+NIGHTHAWK 1.5 adds fixed read-only Linux and Windows host audits after authenticated SSH access is already configured on the target.
+
+Linux:
+
+~~~bash
+nighthawk host-audit --case runs/<case-id> --scope runs/<case-id>/scope.yaml \
+  --kali-ip <KALI_IPV4> --target-user <TARGET_USER> --os linux --approve
+~~~
+
+Windows uses the same command with `--os windows`. Both require key-based SSH from the operator machine to Kali and from Kali to the exact target. The audit checks scope before connecting, stores bounded output as local evidence, and adds heuristic findings to case memory.
+
+Exploit and privilege-escalation execution remain manual and outside NIGHTHAWK. Record a decision with:
+
+~~~bash
+nighthawk manual-approval --case runs/<case-id> --scope runs/<case-id>/scope.yaml \
+  --stage exploit --decision approve --candidate-id C001 --evidence E001 \
+  --reason "Reviewed candidate and evidence."
+~~~
+
+Approvals require typing the exact target-and-stage confirmation phrase. Denials are recorded without approval prompts. Out-of-scope targets are rejected before any prompt. Inspect the hash-chained decision history with `nighthawk manual-decisions --case runs/<case-id>`.
+
+The approval ledger is an audit trail for manual actions, not a command executor. NIGHTHAWK does not launch exploit payloads, establish reverse shells or perform privilege escalation. See [AUTHORIZATION_1.5.md](docs/AUTHORIZATION_1.5.md).
 
 ## Configure target scope
 

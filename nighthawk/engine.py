@@ -70,7 +70,8 @@ def load_case(case_dir: str | Path) -> tuple[Path, dict[str, Any]]:
         raise WorkspaceError(f"Cannot read case state: {exc}") from exc
     if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
         raise WorkspaceError("Unsupported or invalid case schema.")
-    for key in ("tasks", "memory", "actions", "evidence"):
+    data.setdefault("manual_decisions", [])
+    for key in ("tasks", "memory", "actions", "evidence", "manual_decisions"):
         if not isinstance(data.get(key), list):
             raise WorkspaceError(f"Invalid case state: {key} must be a list.")
     return state_file, data
@@ -120,6 +121,7 @@ def create_case(case_id: str, target: str, root: str | Path = "runs") -> Path:
         "memory": [],
         "actions": [],
         "evidence": [],
+        "manual_decisions": [],
     }
     _atomic_json(case_path / "case.json", document)
     return case_path
@@ -185,10 +187,10 @@ def add_htb_plan(case_dir: str | Path) -> list[dict[str, Any]]:
         ("enumeration", "Enumerate discovered services with targeted checks.", ["discovery"], True),
         ("web", "Review web services and application attack surface when present.", ["enumeration"], True),
         ("hypotheses", "Rank foothold hypotheses and identify evidence gaps.", ["enumeration"], False),
-        ("foothold", "Validate one supported foothold hypothesis.", ["web", "hypotheses"], True),
-        ("host-enum", "Enumerate the foothold and record local security context.", ["foothold"], True),
-        ("priv-esc", "Assess and validate relevant privilege-escalation paths.", ["host-enum"], True),
-        ("objective", "Verify the requested objective and preserve minimal evidence.", ["priv-esc"], False),
+        ("foothold", "Manual, operator-controlled foothold validation outside NIGHTHAWK.", ["web", "hypotheses"], True),
+        ("host-enum", "Run read-only Linux/Windows host inventory and record local security context.", ["foothold"], True),
+        ("priv-esc", "Manual, operator-controlled privilege-escalation validation outside NIGHTHAWK.", ["host-enum"], True),
+        ("objective", "Verify user/root flags through established access and preserve minimal evidence.", ["priv-esc"], False),
     ]
     state_file, data = load_case(case_dir)
     by_key = {t.get("action_key"): t for t in data["tasks"] if t.get("action_key")}

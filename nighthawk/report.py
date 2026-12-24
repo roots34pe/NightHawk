@@ -58,6 +58,24 @@ def build_report(case_dir: str | Path) -> str:
                 lines.append(
                     f"  - {attempt['recorded_at']}: {attempt['outcome']} — {reason}"
                 )
+    decisions = data.get("manual_decisions", [])
+    lines.extend(["", "## Manual exploit / privilege-escalation decisions", ""])
+    if not decisions:
+        lines.append("No manual decisions recorded.")
+    else:
+        lines.extend([
+            "| ID | Stage | Decision | Candidate | Evidence | Operator | Time | Record hash |",
+            "|---|---|---|---|---|---|---|---|",
+        ])
+        for item in decisions:
+            evidence_ids = ", ".join(item.get("evidence_ids", []))
+            lines.append(
+                f"| {item['id']} | {item['stage']} | {item['decision']} | "
+                f"{item.get('candidate_id') or '—'} | {evidence_ids} | "
+                f"{item['operator']} | {item['created_at']} | {item['record_hash'][:16]} |"
+            )
+            reason = item.get("reason", "").replace("|", "\\|")
+            lines.append(f"  - {reason}")
     lines.extend(["", "## Action history", ""])
     for action in data["actions"]:
         lines.append(

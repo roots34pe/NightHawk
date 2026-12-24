@@ -38,6 +38,8 @@ from nighthawk.parsers import ParseError, parse_http_headers, parse_nmap_xml
 from nighthawk.report import write_report
 from nighthawk.quickstart import QuickstartError, run_quickstart
 from nighthawk.flags import FlagCollectionError, collect_flags
+from nighthawk.hostaudit import HostAuditError, run_host_audit
+from nighthawk.manual_gate import ManualGateError, check_manual_scope, list_manual_decisions, record_manual_decision
 from nighthawk.scope import ScopeError, is_in_scope, load_scope
 
 KALI_TOOLS = ("nmap", "curl", "ffuf", "gobuster", "feroxbuster", "whatweb", "smbclient", "ldapsearch")
@@ -244,6 +246,36 @@ def main() -> int:
     )
     flags_parser.add_argument("--refresh", action="store_true")
 
+    host_audit_parser = commands.add_parser(
+        "host-audit", help="Run fixed read-only Linux or Windows inventory over preconfigured SSH"
+    )
+    host_audit_parser.add_argument("--case", required=True)
+    host_audit_parser.add_argument("--scope", required=True)
+    host_audit_parser.add_argument("--kali-ip", required=True)
+    host_audit_parser.add_argument("--target-user", required=True)
+    host_audit_parser.add_argument("--kali-ssh-user", default="kali")
+    host_audit_parser.add_argument("--os", choices=["linux", "windows"], required=True)
+    host_audit_parser.add_argument("--timeout", type=int, default=90)
+    host_audit_parser.add_argument("--approve", action="store_true")
+    host_audit_parser.add_argument("--refresh", action="store_true")
+
+    manual_approval_parser = commands.add_parser(
+        "manual-approval", help="Record an operator approve/deny decision for a manual exploit or privilege review"
+    )
+    manual_approval_parser.add_argument("--case", required=True)
+    manual_approval_parser.add_argument("--scope", required=True)
+    manual_approval_parser.add_argument("--stage", choices=["exploit", "priv-esc"], required=True)
+    manual_approval_parser.add_argument("--decision", choices=["approve", "deny"], required=True)
+    manual_approval_parser.add_argument("--reason", required=True)
+    manual_approval_parser.add_argument("--candidate-id")
+    manual_approval_parser.add_argument("--evidence", action="append", required=True)
+    manual_approval_parser.add_argument("--operator", default="local-operator")
+
+    manual_decisions_parser = commands.add_parser(
+        "manual-decisions", help="Verify and list the case manual approval/denial history"
+    )
+    manual_decisions_parser.add_argument("--case", required=True)
+
     summary_parser = commands.add_parser("summary", help="Print compact context summary")
     summary_parser.add_argument("--case", required=True)
 
@@ -409,6 +441,50 @@ def main() -> int:
             )
             _print_json(flag_result)
             return 0 if flag_result["status"] in {"complete", "partial"} else 4
+        if args.command == "host-audit":
+            audit_result = run_host_audit(
+                case_dir=args.case,
+                scope_path=args.scope,
+                kali_ip=args.kali_ip,
+                target_user=args.target_user,
+                os_family=args.os,
+                kali_user=args.kali_ssh_user,
+                timeout_seconds=args.timeout,
+                approved=args.approve,
+                refresh=args.refresh,
+            )
+            _print_json(audit_result)
+            return 0 if audit_result["status"] == "completed" else 4
+        if args.command == "manual-approval":
+            target = check_manual_scope(args.case, args.scope)
+            confirmed = False
+            if args.decision == "approve":
+                expected = f"APPROVE {args.stage.upper()} {target}"
+                print(f"Manual operation requested: {args.stage} on {target}")
+                print("NIGHTHAWK will not execute this operation.")
+                try:
+                    typed = input(f"Type '{expected}' to record your approval: ")
+                except (EOFError, KeyboardInterrupt) as exc:
+                    raise ManualGateError("Approval cancelled; no decision was recorded.") from exc
+                if typed.strip() != expected:
+                    raise ManualGateError("Confirmation did not match; approval was not recorded.")
+                confirmed = True
+            decision = record_manual_decision(
+                case_dir=args.case,
+                scope_path=args.scope,
+                stage=args.stage,
+                decision=args.decision,
+                reason=args.reason,
+                operator=args.operator,
+                candidate_id=args.candidate_id,
+                evidence_ids=args.evidence,
+                interactive_confirmed=confirmed,
+            )
+            _print_json(decision)
+            return 0
+        if args.command == "manual-decisions":
+            _print_json(list_manual_decisions(args.case))
+            return 0
         if args.command == "summary":
             _print_json(compact_summary(args.case))
             return 0
@@ -431,7 +507,7 @@ def main() -> int:
         if args.command == "benchmark-summary":
             _print_json(summarize(args.file))
             return 0
-    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, QuickstartError, FlagCollectionError, ParseError, BenchmarkError, OSError) as exc:
+    except (WorkspaceError, ScopeError, ExecutionError, AutopilotError, CandidateError, QuickstartError, FlagCollectionError, HostAuditError, ManualGateError, ParseError, BenchmarkError, OSError) as exc:
         print(f"NIGHTHAWK error: {exc}", file=sys.stderr)
         return 2
     return 1
