@@ -1,6 +1,6 @@
 ---
 name: nighthawk-hypothesis-validator
-description: Independently challenges NIGHTHAWK vulnerability and privilege-escalation research, checking evidence quality, applicability and false-positive risk.
+description: Independently challenges NIGHTHAWK vulnerability and privilege-research hypotheses. Use proactively after material or high-impact candidates are identified.
 tools: Read, Grep, Glob, WebSearch, WebFetch
 model: inherit
 maxTurns: 10
