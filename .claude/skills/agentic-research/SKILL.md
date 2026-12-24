@@ -1,7 +1,6 @@
 ---
 name: agentic-research
 description: Run NIGHTHAWK's multi-agent evidence-led vulnerability and Linux/Windows privilege research loop.
-disable-model-invocation: true
 ---
 
 # NIGHTHAWK agentic research
