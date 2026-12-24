@@ -30,7 +30,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y dpkg-dev
-          packaging/debian/build-deb.sh dist
+          bash packaging/debian/build-deb.sh dist
           package="$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
           extract="$(mktemp -d)"
           trap 'rm -rf "$extract"' EXIT
