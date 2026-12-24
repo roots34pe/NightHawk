@@ -4,7 +4,7 @@ NIGHTHAWK is for assigned HTB/TryHackMe machines, authorized CTFs, local intenti
 
 ## Supported execution boundary
 
-Version 1.0 runs only fixed discovery/read-only profiles through a preconfigured SSH alias or the locally built nighthawk-kali:local Docker image. Each invocation requires an in-scope target, an in-progress task marked approval-required, and an explicit --approve flag.
+Version 1.1 supports fixed discovery/read-only profiles through a preconfigured SSH alias or the locally built nighthawk-kali:local Docker image. Manual profile invocations require an in-scope target, an in-progress task marked approval-required, and an explicit --approve flag. The bounded CTF autopilot instead requires --confirm-authorized-ctf, a fresh task graph, and a matching local scope entry; it runs only single-target discovery and read-only SMB, LDAP, and web enumeration.
 
 NIGHTHAWK does not expose arbitrary shell execution, credential spraying, persistence, destructive actions, data exfiltration or unattended exploit execution.
 
@@ -16,4 +16,4 @@ NIGHTHAWK does not expose arbitrary shell execution, credential spraying, persis
 
 ## Reporting a vulnerability in NIGHTHAWK
 
-Use the repository's private security reporting mechanism once configured. Do not publish exploit details in public issues.
+Do not publish exploit details or vulnerability reports in public issues. Private vulnerability reporting has not been confirmed as enabled for this repository; until it is configured, contact the repository owner privately through GitHub.

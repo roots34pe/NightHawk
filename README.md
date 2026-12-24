@@ -60,7 +60,7 @@ nighthawk doctor
 Copy config/scope.example.yaml to config/scope.yaml. Replace the documentation-only placeholder with the exact IP, CIDR or hostname assigned to your current authorized lab target. The local scope file is git-ignored.
 
 ~~~bash
-nighthawk scope-check --target 10.10.11.23 --scope config/scope.yaml
+nighthawk scope-check --target 192.0.2.10 --scope config/scope.yaml
 ~~~
 
 A local allow-list match is not proof of authorization. Confirm the current machine assignment and platform rules separately.
@@ -93,7 +93,7 @@ The container is non-root, read-only except for a small tmpfs, has Linux capabil
 ## Start an HTB case
 
 ~~~bash
-nighthawk case-init --id forest --target 10.10.11.23 --scope config/scope.yaml
+nighthawk case-init --id forest --target 192.0.2.10 --scope config/scope.yaml
 nighthawk plan --case runs/forest --profile htb-basic
 nighthawk task-list --case runs/forest
 nighthawk summary --case runs/forest
@@ -189,4 +189,4 @@ Only load the specialist skill needed for the current task. Routine work stays i
 
 ## Upstream integration and licensing
 
-NIGHTHAWK adopts selected design patterns and builds original integration code. It does not bundle the six upstream projects wholesale. See docs/INTEGRATION_MATRIX.md, docs/UPSTREAM_AUDIT.md and docs/UPSTREAM_LICENSES.md. NIGHTHAWK remains private and has no public redistribution license; third-party works retain their own licenses.
+NIGHTHAWK adopts selected design patterns and builds original integration code. It does not bundle the six upstream projects wholesale. See docs/INTEGRATION_MATRIX.md, docs/UPSTREAM_AUDIT.md and docs/UPSTREAM_LICENSES.md. There is currently no root LICENSE file. Do not assume permission to reuse, modify, or redistribute NIGHTHAWK's original code. Third-party works remain under their own licenses.

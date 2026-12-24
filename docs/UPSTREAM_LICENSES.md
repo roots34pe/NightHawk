@@ -21,4 +21,4 @@ Audit status: repository-level first pass. This is not legal advice and does not
 - https://github.com/elementalsouls/Claude-BugHunter/blob/main/NOTICE
 - https://github.com/marvang/ctf-agent (license requires follow-up verification)
 
-NIGHTHAWK remains private and has no public redistribution license. Third-party works remain under their own licenses. Any future third-party content requires an entry in this register before inclusion.
+There is currently no root LICENSE file for NIGHTHAWK. Do not assume permission to reuse, modify, or redistribute NIGHTHAWK's original code. Third-party works remain under their own licenses. Any future third-party content requires an entry in this register before inclusion.
