@@ -1,6 +1,6 @@
 ---
 name: nighthawk-linux-privesc-researcher
-description: Analyzes NIGHTHAWK read-only Linux host-audit evidence and researches possible local privilege-escalation misconfigurations without executing them.
+description: Analyzes NIGHTHAWK read-only Linux host-audit evidence for local privilege misconfiguration. Use proactively when Linux host-audit evidence exists.
 tools: Read, Grep, Glob, WebSearch, WebFetch
 model: inherit
 maxTurns: 14
