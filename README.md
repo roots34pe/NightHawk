@@ -2,7 +2,7 @@
 
 **Claude Code-first, scope-controlled CTF and authorized security-testing framework.**
 
-NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code orchestrator, on-demand specialist skills, a deterministic Python intelligence layer, and one controlled Kali runner.
+NIGHTHAWK combines selected architecture patterns from CTF and penetration-testing projects into one lightweight workflow. It uses one primary Claude Code coordinator, optional specialist research subagents, on-demand skills, a deterministic Python intelligence layer, and one controlled Kali runner.
 
 ## Version 1.5.0 — read-only host audits and operator-controlled execution gates
 
@@ -28,12 +28,23 @@ NIGHTHAWK combines selected architecture patterns from CTF and penetration-testi
 - No arbitrary shell command execution through NIGHTHAWK.
 - Autopilot performs bounded autonomous reconnaissance, not unattended exploitation, credential attacks, persistence or destructive operations.
 - No automatic Metasploit execution, exploit payload launching, shell establishment or privilege escalation.
-- Specialist skills provide task-specific reasoning; they are not independent always-on model agents.
+- Specialist skills and optional read-only research subagents provide task-specific reasoning; they do not execute target commands.
 - Token metrics must be entered from actual provider usage; NIGHTHAWK does not estimate or fabricate them.
 - The SSH adapter uses a remote login shell to invoke only fixed built-in profiles. Use a dedicated restricted Kali account.
 - Docker host networking is Linux-oriented. For Windows hosts, SSH to a Kali VM is the recommended runner.
 
 Version 1.3.0 added a two-IP reconnaissance launcher; 1.4.0 added authenticated flag collection; 1.5.0 adds read-only Linux/Windows host audits and a human approval ledger for manual stages.
+
+
+## Experimental agentic research layer
+
+The `feature/agentic-research-orchestration` branch adds a CAI-inspired research workflow using original Claude Code subagent definitions. It delegates service/CVE research, Linux privilege-misconfiguration research, Windows privilege/identity research, and independent hypothesis validation.
+
+Run `/agentic-research` after reconnaissance or a read-only host audit. The coordinator can delegate independent research in parallel, reconcile results against primary sources, register evidence-backed candidates, and continue selecting useful research tasks without requiring the user to direct each handoff.
+
+The subagents are deliberately read/search-only. This preview does not add CAI's exploitation, arbitrary shell, command-and-control, payload, reverse-shell, or automated privilege-escalation execution tools. NIGHTHAWK's existing bounded reconnaissance and fixed read-only host-audit operations remain the target-facing automation.
+
+See [AGENTIC_RESEARCH_PREVIEW.md](docs/AGENTIC_RESEARCH_PREVIEW.md).
 
 ## Requirements
 
@@ -229,6 +240,7 @@ Use the same authorized/retired machine set, rules, model, hints and starting co
 Open Claude Code at the repository root:
 - /nighthawk — primary coordinator
 - /autopilot — bounded autonomous CTF reconnaissance
+- /agentic-research — multi-agent vulnerability and privilege-posture research
 - /htb — HTB workflow
 - /recon — reconnaissance planning
 - /kali — Kali runner configuration
