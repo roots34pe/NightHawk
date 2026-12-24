@@ -1,20 +1,18 @@
 ---
 name: htb
-description: Start or continue an authorized Hack The Box machine workflow using NIGHTHAWK 1.1.
+description: Start or continue an authorized Hack The Box machine workflow with NIGHTHAWK's agentic research coordinator.
 disable-model-invocation: true
 ---
 
 # HTB workflow
 
-1. Confirm the machine is assigned/active and the user supplied the target.
-2. Confirm this is an authorized HTB/CTF/lab target.
-3. Add only the exact target to ignored config/scope.yaml and validate it.
-4. Initialize a local case with nighthawk case-init.
-5. Generate the idempotent task graph with nighthawk plan --profile htb-basic.
-6. For an explicitly authorized machine, run /autopilot to automate bounded single-target reconnaissance.
-7. Use nighthawk summary to restore compact context after a break.
-8. Follow READY tasks in dependency order; use the matching specialist skill only when needed.
-9. Review evidence and ask for separate approval before exploit or state-changing validation steps.
-10. Verify the objective directly and stop when authorization becomes unclear.
+1. Confirm the machine is assigned/active and the user supplied the exact target.
+2. Confirm the exact target is in the local scope file and the case target matches.
+3. Initialize or resume the local case and generate the idempotent `htb-basic` task graph.
+4. Run `/autopilot` for the existing bounded single-target reconnaissance profiles when the user confirms the assignment.
+5. Run `/agentic-research` to delegate evidence-backed service, CVE, Linux and Windows privilege-misconfiguration research to the project subagents.
+6. Use `nighthawk summary`, `memory-list`, `candidate-list` and `task-list` to restore compact state after a break.
+7. Continue research and supported read-only evidence collection without asking the user to choose every research step.
+8. Produce a final report that separates observed facts, candidate hypotheses, validated findings and unresolved questions.
 
-Autopilot performs discovery and read-only enumeration only. Arbitrary shell commands, automated exploit execution, credential attacks and persistence are not part of this release.
+The agentic research workers have read/search access only. Existing target-facing automation is limited to the documented bounded reconnaissance profiles and fixed read-only host audits. Exploit/payload execution, reverse-shell handling and automated privilege escalation are not part of this workflow.
