@@ -1,0 +1,172 @@
+name: Debian package and APT repository
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "nighthawk/**"
+      - "packaging/debian/**"
+      - "scripts/install-apt-repo.sh.in"
+      - "docs/INSTALL_APT.md"
+      - ".github/workflows/debian-package.yml"
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Debian packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev python3-yaml
+
+      - name: Build .deb package
+        run: |
+          chmod +x packaging/debian/build-deb.sh
+          packaging/debian/build-deb.sh dist
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb
+
+      - name: Smoke-test packaged CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
+          extract="$(mktemp -d)"
+          trap 'rm -rf "$extract"' EXIT
+          dpkg-deb -x "$package" "$extract"
+          PYTHONPATH="$extract/usr/lib/python3/dist-packages" python3 -c \
+            'from nighthawk.cli import main; import sys; sys.argv = ["nighthawk", "--version"]; raise SystemExit(main())'
+
+      - name: Upload Debian package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nighthawk-debian-package
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Download Debian package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nighthawk-debian-package
+          path: dist
+
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils dpkg-dev gnupg
+
+      - name: Create signed APT repository
+        env:
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${APT_GPG_PRIVATE_KEY:-}" ]]; then
+            echo "::error::Missing APT_GPG_PRIVATE_KEY repository secret. Follow docs/INSTALL_APT.md."
+            exit 1
+          fi
+
+          export GNUPGHOME="$RUNNER_TEMP/nighthawk-gnupg"
+          install -d -m 0700 "$GNUPGHOME"
+          printf '%s' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+
+          FINGERPRINT="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          if [[ -z "$FINGERPRINT" ]]; then
+            echo "::error::Could not identify the imported APT signing key."
+            exit 1
+          fi
+          echo "APT signing fingerprint: $FINGERPRINT"
+
+          PUBLIC_DIR="$RUNNER_TEMP/nighthawk-apt"
+          mkdir -p "$PUBLIC_DIR/pool/main/n/nighthawk"
+          cp dist/*.deb "$PUBLIC_DIR/pool/main/n/nighthawk/"
+
+          for ARCH in amd64 arm64; do
+            INDEX_DIR="$PUBLIC_DIR/dists/stable/main/binary-$ARCH"
+            mkdir -p "$INDEX_DIR"
+            (cd "$PUBLIC_DIR" && dpkg-scanpackages --arch "$ARCH" pool /dev/null > "$INDEX_DIR/Packages")
+            gzip -n -9c "$INDEX_DIR/Packages" > "$INDEX_DIR/Packages.gz"
+          done
+
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin="NIGHTHAWK" \
+            -o APT::FTPArchive::Release::Label="NIGHTHAWK" \
+            -o APT::FTPArchive::Release::Suite="stable" \
+            -o APT::FTPArchive::Release::Codename="stable" \
+            -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
+            -o APT::FTPArchive::Release::Components="main" \
+            -o APT::FTPArchive::Release::Description="NIGHTHAWK Debian package repository" \
+            release "$PUBLIC_DIR/dists/stable" > "$PUBLIC_DIR/dists/stable/Release"
+
+          gpg --batch --yes --pinentry-mode loopback \
+            ${APT_GPG_PASSPHRASE:+--passphrase "$APT_GPG_PASSPHRASE"} \
+            --local-user "$FINGERPRINT" --clearsign \
+            --output "$PUBLIC_DIR/dists/stable/InRelease" \
+            "$PUBLIC_DIR/dists/stable/Release"
+          gpg --batch --yes --pinentry-mode loopback \
+            ${APT_GPG_PASSPHRASE:+--passphrase "$APT_GPG_PASSPHRASE"} \
+            --local-user "$FINGERPRINT" --armor --detach-sign \
+            --output "$PUBLIC_DIR/dists/stable/Release.gpg" \
+            "$PUBLIC_DIR/dists/stable/Release"
+
+          gpg --batch --export "$FINGERPRINT" > "$PUBLIC_DIR/nighthawk-archive-keyring.gpg"
+          sed \
+            -e "s|@APT_REPOSITORY_URL@|https://roots34pe.github.io/NightHawk|g" \
+            -e "s|@APT_GPG_FINGERPRINT@|$FINGERPRINT|g" \
+            scripts/install-apt-repo.sh.in > "$PUBLIC_DIR/install.sh"
+          chmod 0755 "$PUBLIC_DIR/install.sh"
+          printf 'NIGHTHAWK APT repository generated and signed.\n'
+
+          mkdir -p public
+          cp -a "$PUBLIC_DIR/." public/
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "NIGHTHAWK $TAG" --notes-file docs/INSTALL_APT.md
+          gh release upload "$TAG" dist/*.deb --clobber
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload APT repository artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy APT repository to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
