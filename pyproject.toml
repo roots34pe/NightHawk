@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nighthawk-ctf"
+version = "0.1.0"
+description = "Claude Code-first, scope-controlled CTF and authorized security-testing workspace"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "NIGHTHAWK contributors" }]
+dependencies = ["PyYAML>=6.0.2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+nighthawk = "nighthawk.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["nighthawk*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
